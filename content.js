@@ -500,40 +500,83 @@
     shadow = host.attachShadow({ mode: "closed" });
     shadow.innerHTML = `
       <style>
-        * { box-sizing: border-box; font-family: Mangal, "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; }
-        .bar { position: fixed; display: none; gap: 4px; padding: 3px; background: #1f2937; border-radius: 8px;
-               box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-        .bar button, .toast button, .review button { border: 0; border-radius: 6px; padding: 5px 9px; font-size: 13px;
-               cursor: pointer; background: #374151; color: #fff; white-space: nowrap; }
-        .bar button:hover, .toast button:hover { background: #4b5563; }
-        .bar .on { background: #ea580c; } .bar .on:hover { background: #c2410c; }
-        .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: none; align-items: center;
-                 gap: 10px; max-width: 90vw; padding: 10px 14px; background: #111827; color: #fff; border-radius: 10px;
-                 font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+        * { box-sizing: border-box; font-family: "Nirmala UI", Mangal, "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif; }
+        button { font: inherit; }
+
+        /* ---- floating bar above the focused box ---- */
+        .bar { position: fixed; display: none; align-items: center; gap: 6px; padding: 4px 5px 4px 4px;
+               background: #1c1917; border-radius: 12px; color: #fff;
+               box-shadow: 0 8px 24px rgba(28,25,23,.28), 0 0 0 1px rgba(255,255,255,.06) inset;
+               animation: pop .14s ease-out; }
+        @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        .bar .logo { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; flex: none;
+                     background: linear-gradient(145deg, #f97316, #c2410c); font-size: 12px; font-weight: 700; }
+        .bar .modes { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255,255,255,.08); }
+        .bar .sep { width: 1px; height: 18px; background: rgba(255,255,255,.14); }
+        .bar button { border: 0; border-radius: 7px; padding: 5px 9px; font-size: 12.5px; font-weight: 600;
+                      cursor: pointer; background: transparent; color: #d6d3d1; white-space: nowrap;
+                      transition: background .12s, color .12s; }
+        .bar button:hover { background: rgba(255,255,255,.1); color: #fff; }
+        .bar .modes .on, .bar .modes .on:hover { background: #e8590c; color: #fff; box-shadow: 0 1px 4px rgba(232,89,12,.5); }
+        .bar .ai { color: #fdba74; }
+
+        /* ---- toast ---- */
+        .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: none; align-items: center;
+                 gap: 12px; max-width: 90vw; padding: 11px 12px 11px 14px; background: #1c1917; color: #fafaf9;
+                 border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(28,25,23,.35);
+                 border-left: 3px solid #e8590c; animation: pop .16s ease-out; }
         .toast .msg { white-space: pre-wrap; }
-        .shade { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
-        .review { width: min(720px, 94vw); max-height: 84vh; display: flex; flex-direction: column; background: #fff;
-                  color: #111; border-radius: 12px; overflow: hidden; }
-        .review h3 { margin: 0; padding: 14px 18px; font-size: 17px; border-bottom: 1px solid #e5e7eb; }
-        .review .note { padding: 8px 18px 0; font-size: 13px; color: #6b7280; }
-        .review .text { padding: 12px 18px; overflow: auto; font-size: 18px; line-height: 1.8; white-space: pre-wrap; }
-        .review del { background: #fee2e2; color: #991b1b; margin-right: 4px; }
-        .review ins { background: #dcfce7; color: #166534; text-decoration: none; font-weight: 600; }
-        .review .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid #e5e7eb; }
-        .review .apply { background: #16a34a; } .review .cancel { background: #6b7280; }
-        .comp { position: fixed; display: none; min-width: 180px; background: #fff; color: #111; border: 1px solid #d1d5db;
-                border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); overflow: hidden; }
-        .comp .raw { padding: 4px 10px; font-size: 13px; color: #6b7280; background: #f3f4f6; font-family: system-ui, sans-serif; }
-        .comp .c { padding: 5px 10px; font-size: 18px; cursor: pointer; }
-        .comp .c.sel { background: #ffedd5; color: #9a3412; font-weight: 600; }
-        .comp .c.en { font-size: 14px; color: #6b7280; font-family: system-ui, sans-serif; }
-        .comp .hint { padding: 3px 10px; font-size: 11px; color: #9ca3af; border-top: 1px solid #f3f4f6; }
+        .toast button { border: 0; border-radius: 8px; padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+                        background: rgba(255,255,255,.1); color: #fff; white-space: nowrap; }
+        .toast button:hover { background: rgba(255,255,255,.18); }
+
+        /* ---- AI review dialog ---- */
+        .shade { position: fixed; inset: 0; background: rgba(28,25,23,.5); backdrop-filter: blur(2px);
+                 display: flex; align-items: center; justify-content: center; animation: fade .15s; }
+        @keyframes fade { from { opacity: 0; } }
+        .review { width: min(720px, 94vw); max-height: 84vh; display: flex; flex-direction: column; background: #fbf8f3;
+                  color: #1c1917; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.3);
+                  animation: pop .18s ease-out; }
+        .review .head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: #1c1917; color: #fff; }
+        .review .head .logo { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px;
+                              background: linear-gradient(145deg, #f97316, #c2410c); font-weight: 700; }
+        .review h3 { margin: 0; font-size: 16px; font-weight: 700; }
+        .review h3 small { display: block; font-size: 11.5px; font-weight: 400; color: #a8a29e; }
+        .review .note { margin: 14px 18px 0; padding: 9px 12px; border-radius: 9px; background: #fff1e6;
+                        font-size: 13px; color: #9a3412; }
+        .review .text { margin: 12px 18px; padding: 14px 16px; overflow: auto; background: #fff; border: 1px solid #ece6dc;
+                        border-radius: 12px; font-size: 19px; line-height: 1.9; white-space: pre-wrap; }
+        .review del { background: #fde8e8; color: #b91c1c; margin-right: 4px; border-radius: 4px; padding: 0 2px; }
+        .review ins { background: #dcf5e3; color: #15803d; text-decoration: none; font-weight: 700; border-radius: 4px; padding: 0 2px; }
+        .review .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 4px 18px 16px; }
+        .review .actions button { border: 0; border-radius: 10px; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .review .apply { background: #15803d; color: #fff; box-shadow: 0 2px 8px rgba(21,128,61,.3); }
+        .review .apply:hover { background: #166534; }
+        .review .cancel { background: #ebe5dc; color: #1c1917; }
+        .review .cancel:hover { background: #e0d8cc; }
+
+        /* ---- Hinglish suggestions ---- */
+        .comp { position: fixed; display: none; min-width: 200px; background: #fff; color: #1c1917;
+                border: 1px solid #ece6dc; border-radius: 12px; overflow: hidden;
+                box-shadow: 0 12px 32px rgba(28,25,23,.18); }
+        .comp .raw { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+                     color: #78716c; background: #fbf8f3; border-bottom: 1px solid #ece6dc; }
+        .comp .raw::before { content: "⌨"; color: #e8590c; }
+        .comp .c { padding: 6px 12px; font-size: 19px; cursor: pointer; border-left: 3px solid transparent; }
+        .comp .c:hover { background: #fbf8f3; }
+        .comp .c.sel { background: #fff1e6; color: #c2410c; font-weight: 700; border-left-color: #e8590c; }
+        .comp .c.en { font: 13.5px "Segoe UI", system-ui, sans-serif; color: #78716c; }
+        .comp .hint { padding: 5px 12px; font-size: 11px; color: #a8a29e; border-top: 1px solid #f5f2ed; background: #fdfcfa; }
       </style>
       <div class="bar">
-        <button class="mode" data-mode="kruti" title="कृतिदेव कीबोर्ड से टाइप करें (Alt+K)">कृतिदेव</button>
-        <button class="mode" data-mode="hinglish" title="ram kumar लिखें → राम कुमार (Alt+K)">Hinglish</button>
-        <button class="mode" data-mode="english" title="कुछ न बदलें (Alt+K)">English</button>
-        <button class="convert" title="इस बॉक्स का पूरा कृतिदेव टेक्स्ट मंगल में बदलें">⟳ पूरा बदलें</button>
+        <div class="logo" title="LipiSetu">लि</div>
+        <div class="modes">
+          <button class="mode" data-mode="kruti" title="कृतिदेव कीबोर्ड से टाइप करें (Alt+K)">कृतिदेव</button>
+          <button class="mode" data-mode="hinglish" title="ram kumar लिखें → राम कुमार (Alt+K)">Hinglish</button>
+          <button class="mode" data-mode="english" title="कुछ न बदलें (Alt+K)">English</button>
+        </div>
+        <div class="sep"></div>
+        <button class="convert" title="इस बॉक्स का पूरा टेक्स्ट मंगल में बदलें">⟳ पूरा बदलें</button>
         <button class="ai" title="AI से गलतियाँ जाँचें">✨ AI जाँच</button>
       </div>
       <div class="toast"><span class="msg"></span></div>
@@ -571,10 +614,9 @@
   function updateBar() {
     if (!bar || !barField) return;
     const canType = isTextField(barField);
-    for (const b of shadow.querySelectorAll(".mode")) {
-      b.style.display = canType ? "" : "none";
-      b.classList.toggle("on", b.dataset.mode === settings.mode);
-    }
+    shadow.querySelector(".modes").style.display = canType ? "" : "none";
+    shadow.querySelector(".sep").style.display = canType ? "" : "none";
+    for (const b of shadow.querySelectorAll(".mode")) b.classList.toggle("on", b.dataset.mode === settings.mode);
     placeBar();
   }
 
@@ -582,8 +624,8 @@
     if (!bar || !barField || bar.style.display === "none") return;
     const r = barField.getBoundingClientRect();
     if (!r.width && !r.height) return hideBar();
-    const h = 34;
-    const w = bar.offsetWidth || 260;
+    const h = 36;
+    const w = bar.offsetWidth || 330;
     const top = r.top - h - 4 >= 0 ? r.top - h - 4 : r.bottom + 4;
     bar.style.top = `${Math.max(0, Math.min(top, innerHeight - h))}px`;
     bar.style.left = `${Math.max(4, Math.min(r.right - w, innerWidth - w - 4))}px`;
@@ -631,7 +673,7 @@
     shade.className = "shade";
     shade.innerHTML = `
       <div class="review">
-        <h3>AI के सुझाए बदलाव</h3>
+        <div class="head"><div class="logo">लि</div><h3>AI के सुझाए बदलाव<small>LipiSetu · AI जाँच</small></h3></div>
         <div class="note">लाल = हटेगा, हरा = जुड़ेगा। नाम, नंबर और तारीख ध्यान से देखें, फिर लागू करें।</div>
         <div class="text"></div>
         <div class="actions">

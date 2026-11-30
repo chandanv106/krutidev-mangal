@@ -2,6 +2,20 @@ const $ = (id) => document.getElementById(id);
 let tab = null;
 let origin = null;
 
+/** Segmented control helpers: <div class="seg"><button data-value=…> */
+function segSet(id, value) {
+  for (const b of $(id).querySelectorAll("button")) b.classList.toggle("on", b.dataset.value === value);
+}
+const segGet = (id) => ($(id).querySelector("button.on") || {}).dataset?.value;
+function segOnChange(id, fn) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    segSet(id, b.dataset.value);
+    fn(b.dataset.value);
+  });
+}
+
 async function init() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try {
@@ -9,56 +23,67 @@ async function init() {
     if (/^https?:$/.test(url.protocol)) origin = url.origin;
   } catch (_) {}
 
-  const s = await chrome.storage.local.get({ sites: [], mode: "kruti", paste: "auto", aiAfterPaste: false });
-  $("mode").value = s.mode;
-  $("paste").value = s.paste;
+  const s = await chrome.storage.local.get({
+    sites: [], mode: "kruti", paste: "auto", aiAfterPaste: false, convMode: "kd", aiFix: false,
+  });
+  segSet("mode", s.mode);
+  segSet("paste", s.paste);
+  segSet("convMode", s.convMode);
   $("aiAfterPaste").checked = s.aiAfterPaste;
+  $("aiFix").checked = s.aiFix;
   showSite(s.sites);
 }
 
 function showSite(sites) {
+  const sw = $("siteSwitch");
+  const status = $("status");
   if (!origin) {
     $("site").textContent = "यह पेज नहीं बदला जा सकता";
-    $("status").textContent = "";
-    $("toggleSite").disabled = true;
+    status.textContent = "Chrome के अपने पेज पर काम नहीं करता";
+    status.className = "pill hi";
+    sw.checked = false;
+    sw.disabled = true;
     return;
   }
   const on = sites.includes(origin);
   $("site").textContent = new URL(origin).host;
-  $("status").textContent = on ? "✓ चालू है — टाइप या पेस्ट करें, अपने आप बदलेगा" : "बंद है";
-  $("status").className = "status " + (on ? "on" : "off");
-  $("toggleSite").textContent = on ? "इस वेबसाइट पर बंद करें" : "इस वेबसाइट पर चालू करें";
-  $("toggleSite").className = on ? "grey" : "";
-  $("toggleSite").dataset.on = on ? "1" : "";
+  status.textContent = on ? "चालू — टाइप या पेस्ट करें" : "बंद";
+  status.className = "pill hi" + (on ? " on" : "");
+  sw.checked = on;
 }
 
-$("toggleSite").addEventListener("click", async () => {
-  const on = !!$("toggleSite").dataset.on;
-  if (on) {
-    await chrome.runtime.sendMessage({ type: "site-off", origin });
-  } else {
-    // Chrome asks the user once to allow this one website
+$("siteSwitch").addEventListener("change", async () => {
+  const sw = $("siteSwitch");
+  if (sw.checked) {
+    // Chrome asks once to allow this one website
     const granted = await chrome.permissions.request({ origins: [origin + "/*"] });
-    if (!granted) return;
+    if (!granted) { sw.checked = false; return; }
     const res = await chrome.runtime.sendMessage({ type: "site-on", origin, tabId: tab.id });
     if (res && res.error) { $("status").textContent = res.error; return; }
+  } else {
+    await chrome.runtime.sendMessage({ type: "site-off", origin });
   }
   const { sites = [] } = await chrome.storage.local.get("sites");
   showSite(sites);
 });
 
-$("mode").addEventListener("change", () => chrome.storage.local.set({ mode: $("mode").value }));
-for (const id of ["aiAfterPaste"]) {
-  $(id).addEventListener("change", () => chrome.storage.local.set({ [id]: $(id).checked }));
+segOnChange("mode", (mode) => chrome.storage.local.set({ mode }));
+segOnChange("paste", (paste) => chrome.storage.local.set({ paste }));
+segOnChange("convMode", (convMode) => chrome.storage.local.set({ convMode }));
+$("aiAfterPaste").addEventListener("change", () => chrome.storage.local.set({ aiAfterPaste: $("aiAfterPaste").checked }));
+$("aiFix").addEventListener("change", () => chrome.storage.local.set({ aiFix: $("aiFix").checked }));
+
+function say(text, kind = "") {
+  $("goMsg").textContent = text;
+  $("goMsg").className = "msg" + (kind ? " " + kind : "");
 }
-$("paste").addEventListener("change", () => chrome.storage.local.set({ paste: $("paste").value }));
 
 $("go").addEventListener("click", async () => {
   const text = $("in").value;
-  if (!text.trim()) return;
-  const mode = $("convMode").value;
-  const msg = $("goMsg");
-  msg.className = "msg";
+  if (!text.trim()) return say("ऊपर वाले बॉक्स में टेक्स्ट डालें", "err");
+  const mode = segGet("convMode");
+  const go = $("go");
+  go.disabled = true;
   let result = mode === "kd" ? KrutiDev.toUnicodeMixed(text) : null;
   $("out").value = result || "";
 
@@ -69,25 +94,26 @@ $("go").addEventListener("click", async () => {
   };
   try {
     if (mode === "hinglish") {
-      msg.textContent = "बदल रहा है…";
+      say("बदल रहा है…");
       result = await hinglishToHindi(text);
       $("out").value = result;
     } else if (mode === "english") {
-      msg.textContent = "AI अनुवाद कर रहा है…";
-      result = await ai(mode, text);
+      say("AI अनुवाद कर रहा है…");
+      result = await ai("english", text);
       $("out").value = result;
     }
     if ($("aiFix").checked) {
-      msg.textContent = "AI गलतियाँ जाँच रहा है…";
+      say("AI गलतियाँ जाँच रहा है…");
       const fixed = await ai("correct", result);
       $("out").value = fixed;
-      msg.textContent = fixed.trim() === result.trim() ? "✓ कोई गलती नहीं मिली" : "✓ AI ने गलतियाँ ठीक कीं — नाम/नंबर एक बार देख लें";
+      say(fixed.trim() === result.trim() ? "✓ कोई गलती नहीं मिली" : "✓ AI ने गलतियाँ ठीक कीं — नाम और नंबर एक बार देख लें", "ok");
     } else {
-      msg.textContent = "✓ हो गया";
+      say("✓ हो गया — कॉपी करके कहीं भी पेस्ट करें", "ok");
     }
   } catch (err) {
-    msg.className = "msg err";
-    msg.textContent = "AI: " + err.message + (mode !== "english" ? " (बिना AI वाला नतीजा नीचे है)" : "");
+    say("AI: " + err.message + (mode !== "english" ? " (बिना AI वाला नतीजा नीचे है)" : ""), "err");
+  } finally {
+    go.disabled = false;
   }
 });
 
@@ -102,13 +128,17 @@ async function hinglishToHindi(text) {
 }
 
 $("copy").addEventListener("click", async () => {
+  if (!$("out").value) return;
   await navigator.clipboard.writeText($("out").value);
-  $("copyMsg").textContent = "✓ कॉपी हो गया";
+  $("copy").textContent = "✓ कॉपी हुआ";
+  setTimeout(() => { $("copy").textContent = "कॉपी करें"; }, 1500);
 });
 
-$("openOptions").addEventListener("click", (e) => {
+$("openOptions").addEventListener("click", () => chrome.runtime.openOptionsPage());
+
+$("credit").addEventListener("click", (e) => {
   e.preventDefault();
-  chrome.runtime.openOptionsPage();
+  chrome.tabs.create({ url: e.currentTarget.href });
 });
 
 init();

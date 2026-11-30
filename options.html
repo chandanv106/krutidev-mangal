@@ -2,50 +2,110 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<title>AI सेटिंग — कृतिदेव → मंगल</title>
+<title>LipiSetu — AI सेटिंग</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  body { max-width: 640px; margin: 30px auto; padding: 0 16px; font: 15px Mangal, "Nirmala UI", system-ui, sans-serif; color: #111827; }
-  h1 { font-size: 22px; color: #c2410c; }
-  .card { padding: 16px; border: 1px solid #e5e7eb; border-radius: 12px; margin-bottom: 16px; }
-  label { display: block; margin: 10px 0 4px; font-weight: 600; }
-  input[type=text], input[type=password], select { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid #d1d5db; border-radius: 8px; }
-  button { margin-top: 14px; padding: 9px 16px; border: 0; border-radius: 8px; font: inherit; background: #ea580c; color: #fff; cursor: pointer; }
-  ol { padding-left: 20px; line-height: 1.8; }
-  .msg { margin-top: 10px; white-space: pre-wrap; }
-  .ok { color: #15803d; } .err { color: #b91c1c; }
-  small { color: #6b7280; }
+  body { min-height: 100vh; }
+  .brand { padding: 22px max(24px, calc(50% - 320px)); }
+  .brand .mark { width: 48px; height: 48px; font-size: 24px; border-radius: 13px; }
+  .brand-name { font-size: 21px; }
+  main { max-width: 640px; margin: 0 auto; padding: 10px 10px 0; }
+  .card { padding: 20px 22px; }
+  h2 { margin: 0 0 4px; font: 700 18px var(--hindi); }
+  .lead { margin: 0 0 14px; color: var(--ink-2); font-family: var(--hindi); }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps li {
+    counter-increment: s; position: relative; padding: 0 0 14px 40px; font-family: var(--hindi); font-size: 15px;
+  }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: -2px;
+    width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+    background: var(--saffron-soft); color: var(--saffron-dark); font: 700 13px var(--latin);
+  }
+  ol.steps li:not(:last-child)::after {
+    content: ""; position: absolute; left: 12.5px; top: 28px; bottom: 2px; width: 1px; background: var(--line);
+  }
+  ol.steps a { color: var(--saffron-dark); font-weight: 600; }
+  .note {
+    display: flex; gap: 10px; padding: 11px 13px; margin-top: 4px; border-radius: 10px;
+    background: var(--green-soft); color: #14532d; font: 13.5px var(--hindi);
+  }
+  .field { margin-top: 14px; }
+  .field label { display: block; margin-bottom: 6px; font: 600 14px var(--hindi); }
+  .field label small { font-weight: 400; color: var(--ink-3); }
+  .key-row { display: flex; gap: 8px; }
+  .key-row input { flex: 1; font-family: Consolas, "Cascadia Mono", monospace; letter-spacing: .3px; }
+  .save-row { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  .result { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font: 14px var(--hindi); white-space: pre-wrap; display: none; }
+  .result.ok { display: block; background: var(--green-soft); color: var(--green); }
+  .result.err { display: block; background: #fdecec; color: var(--red); }
+  .result.wait { display: block; background: #f5f2ed; color: var(--ink-2); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--ink-2); font: 13px var(--hindi); }
+  .credit { padding: 18px 0 28px; }
 </style>
 </head>
 <body>
-<h1>AI सेटिंग</h1>
 
-<div class="card">
-  <b>मुफ़्त Google Gemini key कैसे लें (2 मिनट):</b>
-  <ol>
-    <li><a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a> खोलें और अपने Gmail से login करें।</li>
-    <li><b>Create API key</b> दबाएँ।</li>
-    <li>जो key दिखे (AIza… से शुरू) उसे Copy करें और नीचे पेस्ट करें।</li>
-    <li><b>सेव करें और जाँचें</b> दबाएँ। "✓ AI काम कर रहा है" दिखे तो हो गया।</li>
-  </ol>
-  <small>AI सिर्फ़ तब इस्तेमाल होता है जब आप "AI जाँच" दबाते हैं। कृतिदेव → मंगल बदलना बिना AI और बिना इंटरनेट के होता है।</small>
-</div>
+<header class="brand">
+  <div class="mark">लि</div>
+  <div class="brand-text">
+    <div class="brand-name">LipiSetu<span>लिपि सेतु</span></div>
+    <div class="brand-tag">AI सेटिंग · Settings</div>
+  </div>
+</header>
 
-<div class="card">
-  <label for="provider">AI कंपनी</label>
-  <select id="provider">
-    <option value="gemini">Google Gemini (मुफ़्त key)</option>
-    <option value="claude">Claude (Anthropic — paid key)</option>
-  </select>
+<main>
+  <section class="card">
+    <h2>मुफ़्त Google AI key लें</h2>
+    <p class="lead">सिर्फ़ एक बार करना है, लगभग 2 मिनट लगेंगे।</p>
+    <ol class="steps">
+      <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a> खोलें और अपने Gmail से login करें।</li>
+      <li><b>Create API key</b> दबाएँ।</li>
+      <li>जो key दिखे (<code>AIza…</code> से शुरू) उसे Copy करें और नीचे पेस्ट करें।</li>
+      <li><b>सेव करें और जाँचें</b> दबाएँ।</li>
+    </ol>
+    <div class="note">✓ <span>कृतिदेव और Hinglish से मंगल बदलना बिना AI के होता है। AI सिर्फ़ "AI जाँच" और English अनुवाद के लिए है।</span></div>
+  </section>
 
-  <label for="apiKey">API key</label>
-  <input type="password" id="apiKey" placeholder="यहाँ key पेस्ट करें" autocomplete="off">
+  <section class="card">
+    <div class="field">
+      <label for="apiKey">Google AI key</label>
+      <div class="key-row">
+        <input type="password" id="apiKey" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <button class="btn ghost" id="show" type="button">दिखाएँ</button>
+      </div>
+    </div>
 
-  <label for="model">Model <small>(खाली छोड़ें — अपने आप चुना जाएगा)</small></label>
-  <input type="text" id="model" placeholder="auto">
+    <details>
+      <summary>ज़्यादा सेटिंग (ज़रूरत नहीं)</summary>
+      <div class="field">
+        <label for="provider">AI कंपनी</label>
+        <select id="provider">
+          <option value="gemini">Google Gemini (मुफ़्त)</option>
+          <option value="claude">Claude (Anthropic, paid key)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="model">Model <small>— खाली छोड़ें, अपने आप चुना जाएगा</small></label>
+        <input type="text" id="model" placeholder="auto">
+      </div>
+    </details>
 
-  <button id="save">सेव करें और जाँचें</button>
-  <div class="msg" id="msg"></div>
-</div>
+    <div class="save-row">
+      <button class="btn" id="save">सेव करें और जाँचें</button>
+    </div>
+    <div class="result" id="msg"></div>
+  </section>
+
+  <footer class="credit">
+    Developed by
+    <a href="https://www.linkedin.com/in/chandan-verma016" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+      Chandan Verma
+    </a>
+  </footer>
+</main>
 
 <script src="options.js"></script>
 </body>

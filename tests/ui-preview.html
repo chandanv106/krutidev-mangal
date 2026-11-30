@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+  // Shows popup.html / options.html outside Chrome's extension pages, with fake APIs.
+  // Open:  tests/ui-preview.html?page=popup   or   ?page=options
+  const store = { sites: ["https://igrs.example.gov.in"], mode: "hinglish", paste: "auto", aiAfterPaste: false, convMode: "kd", aiFix: true, apiKey: "" };
+  const fake = {
+    tabs: { query: async () => [{ id: 1, url: "https://igrs.example.gov.in/registry/form" }], create: () => {} },
+    storage: { local: {
+      get: (d, cb) => { const v = Object.assign({}, typeof d === "object" ? d : {}, store); if (cb) cb(v); return Promise.resolve(v); },
+      set: async (o) => Object.assign(store, o),
+    } },
+    permissions: { request: async () => true },
+    runtime: {
+      openOptionsPage: () => {},
+      sendMessage: async (m) => {
+        if (m.type === "translit") return { cands: [m.text] };
+        if (m.type === "ai") return { text: m.text };
+        if (m.type === "ai-test") return { text: "मेरा नाम राम कुमार है।", model: "gemini-flash-latest" };
+        return { ok: true };
+      },
+    },
+  };
+  Object.defineProperty(window, "chrome", { value: fake, configurable: true });
+  const page = new URLSearchParams(location.search).get("page") || "popup";
+  fetch(`../${page}.html`).then((r) => r.text()).then((html) => {
+    html = html.replace("<head>", '<head><base href="../">');
+    document.open();
+    document.write(html);
+    document.close();
+  });
+</script>

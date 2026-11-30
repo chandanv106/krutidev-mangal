@@ -6,21 +6,26 @@ chrome.storage.local.get({ provider: "gemini", apiKey: "", model: "" }, (s) => {
   $("model").value = s.model;
 });
 
+$("show").addEventListener("click", () => {
+  const input = $("apiKey");
+  const hidden = input.type === "password";
+  input.type = hidden ? "text" : "password";
+  $("show").textContent = hidden ? "छिपाएँ" : "दिखाएँ";
+});
+
+function show(text, kind) {
+  $("msg").textContent = text;
+  $("msg").className = "result " + kind;
+}
+
 $("save").addEventListener("click", async () => {
-  const msg = $("msg");
-  await chrome.storage.local.set({
-    provider: $("provider").value,
-    apiKey: $("apiKey").value.trim(),
-    model: $("model").value.trim(),
-  });
-  msg.className = "msg";
-  msg.textContent = "सेव हो गया, AI जाँच रहे हैं…";
+  const key = $("apiKey").value.trim();
+  if (!key) return show("पहले key पेस्ट करें", "err");
+  await chrome.storage.local.set({ provider: $("provider").value, apiKey: key, model: $("model").value.trim() });
+  $("save").disabled = true;
+  show("सेव हो गया, AI जाँच रहे हैं…", "wait");
   const res = await chrome.runtime.sendMessage({ type: "ai-test" });
-  if (res.error) {
-    msg.className = "msg err";
-    msg.textContent = "✗ " + res.error;
-  } else {
-    msg.className = "msg ok";
-    msg.textContent = `✓ AI काम कर रहा है${res.model ? ` (model: ${res.model})` : ""}\nजवाब: ${res.text}`;
-  }
+  $("save").disabled = false;
+  if (res.error) show("✗ " + res.error, "err");
+  else show(`✓ AI काम कर रहा है${res.model ? `  (${res.model})` : ""}\nजवाब: ${res.text}`, "ok");
 });

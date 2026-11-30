@@ -2,75 +2,107 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="theme.css">
 <style>
-  * { box-sizing: border-box; }
-  body { width: 380px; margin: 0; font: 14px Mangal, "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; color: #111827; background: #f9fafb; }
-  header { padding: 12px 14px; background: #ea580c; color: #fff; font-size: 17px; font-weight: 700; }
-  header small { display: block; font-size: 12px; font-weight: 400; opacity: .9; }
-  section { margin: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; }
-  h4 { margin: 0 0 8px; font-size: 13px; color: #6b7280; font-weight: 600; }
-  .site { font-weight: 700; word-break: break-all; }
-  .status { margin: 4px 0 8px; font-size: 13px; }
-  .status.on { color: #15803d; } .status.off { color: #b91c1c; }
-  button { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; background: #ea580c; color: #fff; }
-  button.grey { background: #6b7280; }
-  button:disabled { opacity: .5; cursor: default; }
-  label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-  select, textarea { width: 100%; font: inherit; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 8px; }
-  textarea { height: 76px; resize: vertical; }
-  #out { font-family: Mangal, "Nirmala UI", sans-serif; font-size: 16px; background: #fff7ed; }
-  .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-  .msg { font-size: 12px; color: #6b7280; }
-  .msg.err { color: #b91c1c; }
-  footer { padding: 4px 14px 12px; font-size: 13px; }
-  a { color: #c2410c; }
+  body { width: 370px; }
+  .hint { margin-top: 8px; font-size: 12px; color: var(--ink-2); font-family: var(--hindi); }
+  .io { position: relative; margin-top: 10px; }
+  .copy {
+    position: absolute; right: 8px; bottom: 8px;
+    border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
+    background: rgba(255,255,255,.9); color: var(--saffron-dark); font: 600 12px var(--hindi);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  .copy:hover { background: #fff; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .tiny-switch { display: flex; align-items: center; gap: 8px; margin-left: auto; font: 13px var(--hindi); color: var(--ink-2); }
+  .tiny-switch .switch { width: 38px; height: 22px; }
+  .tiny-switch .switch .track::after { width: 16px; height: 16px; }
+  .tiny-switch .switch input:checked + .track::after { transform: translateX(16px); }
 </style>
 </head>
 <body>
-<header>कृतिदेव → मंगल<small>Kruti Dev to Mangal (Unicode) + AI</small></header>
 
-<section>
-  <h4>यह वेबसाइट</h4>
-  <div class="site" id="site">…</div>
-  <div class="status" id="status"></div>
-  <button id="toggleSite">इस वेबसाइट पर चालू करें</button>
+<header class="brand">
+  <div class="mark">लि</div>
+  <div class="brand-text">
+    <div class="brand-name">LipiSetu<span>लिपि सेतु</span></div>
+    <div class="brand-tag">Kruti Dev &amp; Hinglish → Mangal</div>
+  </div>
+  <button class="icon-btn" id="openOptions" title="AI सेटिंग">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+</header>
+
+<section class="card">
+  <div class="card-title">इस वेबसाइट पर</div>
+  <div class="row">
+    <div class="grow">
+      <div class="site-host" id="site">…</div>
+      <div class="pill hi" id="status">बंद</div>
+    </div>
+    <label class="switch" title="इस वेबसाइट पर चालू / बंद">
+      <input type="checkbox" id="siteSwitch">
+      <span class="track"></span>
+    </label>
+  </div>
 </section>
 
-<section>
-  <h4>सेटिंग</h4>
-  <label>टाइप करने का तरीका:
-    <select id="mode" style="width:auto;flex:1">
-      <option value="kruti">कृतिदेव कीबोर्ड → मंगल</option>
-      <option value="hinglish">Hinglish (ram → राम) → मंगल</option>
-      <option value="english">English (कुछ न बदलें)</option>
-    </select>
-  </label>
-  <div class="msg" style="margin:-2px 0 4px">Alt+K से भी बदल सकते हैं</div>
-  <label>पेस्ट करने पर:
-    <select id="paste" style="width:auto;flex:1">
-      <option value="auto">कृतिदेव पहचान कर बदलें</option>
-      <option value="always">हमेशा बदलें</option>
-      <option value="never">कभी न बदलें</option>
-    </select>
-  </label>
-  <label><input type="checkbox" id="aiAfterPaste"> पेस्ट के बाद AI से जाँच करें</label>
+<section class="card">
+  <div class="card-title">टाइप करने का तरीका</div>
+  <div class="seg" id="mode">
+    <button data-value="kruti">कृतिदेव<small>vkidk → आपका</small></button>
+    <button data-value="hinglish">Hinglish<small>aapka → आपका</small></button>
+    <button data-value="english">English<small>no change</small></button>
+  </div>
+  <div class="hint">बदलने के लिए <kbd>Alt</kbd> + <kbd>K</kbd> भी दबा सकते हैं</div>
+
+  <div class="card-title" style="margin-top:16px">पेस्ट करने पर</div>
+  <div class="seg" id="paste">
+    <button data-value="auto">अपने आप पहचानें</button>
+    <button data-value="always">हमेशा बदलें</button>
+    <button data-value="never">कभी नहीं</button>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <div class="grow">
+      <div class="label">पेस्ट के बाद AI जाँच</div>
+      <div class="sub hi">पेस्ट होते ही गलतियाँ दिखाएगा</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="aiAfterPaste"><span class="track"></span></label>
+  </div>
 </section>
 
-<section>
-  <h4>यहाँ बदलें (कॉपी-पेस्ट के लिए)</h4>
-  <select id="convMode">
-    <option value="kd">कृतिदेव → मंगल</option>
-    <option value="hinglish">Hinglish → हिंदी</option>
-    <option value="english">English → हिंदी अनुवाद (AI)</option>
-  </select>
-  <textarea id="in" placeholder="यहाँ टेक्स्ट पेस्ट करें…" style="margin-top:8px"></textarea>
-  <label><input type="checkbox" id="aiFix" checked> AI से गलतियाँ भी ठीक करें</label>
-  <div class="row"><button id="go">बदलें</button><span class="msg" id="goMsg"></span></div>
-  <textarea id="out" placeholder="नतीजा यहाँ आएगा" style="margin-top:8px"></textarea>
-  <div class="row"><button class="grey" id="copy">कॉपी करें</button><span class="msg" id="copyMsg"></span></div>
+<section class="card">
+  <div class="card-title">यहीं बदलें और कॉपी करें</div>
+  <div class="seg" id="convMode">
+    <button data-value="kd">कृतिदेव</button>
+    <button data-value="hinglish">Hinglish</button>
+    <button data-value="english">English <small>अनुवाद · AI</small></button>
+  </div>
+  <div class="io">
+    <textarea id="in" placeholder="यहाँ टेक्स्ट पेस्ट करें…"></textarea>
+  </div>
+  <div class="actions">
+    <button class="btn" id="go">बदलें →</button>
+    <label class="tiny-switch">AI जाँच
+      <span class="switch"><input type="checkbox" id="aiFix"><span class="track"></span></span>
+    </label>
+  </div>
+  <div class="msg" id="goMsg" style="margin-top:8px"></div>
+  <div class="io">
+    <textarea id="out" class="out" placeholder="मंगल (Unicode) में नतीजा यहाँ आएगा"></textarea>
+    <button class="copy" id="copy">कॉपी करें</button>
+  </div>
 </section>
 
-<footer><a href="#" id="openOptions">⚙ AI की सेटिंग (API key)</a></footer>
+<footer class="credit">
+  Developed by
+  <a href="https://www.linkedin.com/in/chandan-verma016" id="credit" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+    Chandan Verma
+  </a>
+</footer>
 
 <script src="converter.js"></script>
 <script src="translit.js"></script>
