@@ -443,6 +443,14 @@
     return list;
   }
 
+  /** The user picked something other than the first suggestion: put it first from now on. */
+  function learn(raw, chosen) {
+    const key = raw.toLowerCase();
+    const list = suggestCache.get(key);
+    if (list) suggestCache.set(key, [chosen, ...list.filter((x) => x !== chosen)]);
+    chrome.runtime.sendMessage({ type: "learn", raw, word: chosen }).catch(() => {});
+  }
+
   function refreshComp() {
     const c = comp;
     c.cands = suggestCache.get(c.raw.toLowerCase()) || [];
@@ -461,6 +469,7 @@
     if (!c) return;
     closeComp();
     const ready = c.cands.length ? Promise.resolve(c.cands[c.sel] ?? c.cands[0]) : suggestions(c.raw).then((l) => l[0]);
+    if (c.sel > 0 && c.cands[c.sel]) learn(c.raw, c.cands[c.sel]);
     const timed = Promise.race([ready, new Promise((r) => setTimeout(() => r(Translit.toHindi(c.raw)), 2500))]);
     queueInsert(c.el, timed.then((text) => text + after));
   }

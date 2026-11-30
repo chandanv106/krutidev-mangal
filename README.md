@@ -6,6 +6,7 @@ A Chrome extension for registry websites that only accept Mangal (Unicode) Hindi
 On a website you turn it on for:
 
 - **Typing in Kruti Dev:** type on the keyboard exactly as in Kruti Dev and Mangal Hindi appears in the box.
+- **Registry words first:** common Bihar registry words (क्षेत्रफल, क्रेता, खाता, खेसरा, कट्ठा, मौजा, लगान…) always come first. If he picks a different suggestion with ↓, it is remembered and comes first next time.
 - **Typing in Hinglish:** type `ram kumar` and press Space to get `राम कुमार`. A small box shows other spellings to pick from (↑↓). This uses Google's Hindi typing service, with a rough offline fallback if the internet is down.
 - **Pasting:** copy from a Kruti Dev Word file and paste. It becomes Mangal by itself, and English parts (Aadhaar no., etc.) stay English.
 - **Big text editors too:** works inside rich editors such as the Deed Recital editor on e-Nibandhan (Bihar). There the bar sits in the editor's bottom-right corner, so it doesn't cover the editor's own toolbar.
@@ -62,10 +63,11 @@ After changing files in this folder, open `chrome://extensions` → press ⟳ on
 | File | What it does |
 |---|---|
 | `translit.js` | Offline Hinglish → Hindi fallback (rough). The main engine is Google Input Tools, called from `background.js`. |
+| `words.js` | Registry words typed in Hinglish and the spelling they must become (chetrafal → क्षेत्रफल, kreta → क्रेता). These come before Google's suggestions. Add more words here. |
 | `converter.js` | Kruti Dev → Unicode (table + ि/reph reordering) and Kruti Dev detection. No network. |
 | `content.js` | In-page: Kruti Dev live typing, Hinglish suggestion box (letters stay in the box until Space, so key-blocking sites can't interfere), live typing (keydown capture, so sites that block English keys still work), paste conversion (reads the font name from Word's HTML), the floating bar, the AI review dialog, right-click handling. |
 | `background.js` | Right-click menu, per-site script registration (only sites you turn on get the script), AI messages. |
 | `ai.js` | Gemini (auto-picks the newest flash model for the key) or Claude. The key stays in the extension, never in the page. |
 | `popup.*`, `options.*` | Popup UI and AI settings. |
 
-Tests: `node tests/converter.test.js` (64 checks). Open `tests/test-page.html?mode=hinglish` through a local server to try the typing modes. `tests/test-page.html` runs the content script on a plain page with stubbed Chrome APIs.
+Tests: `node tests/converter.test.js` (64 checks) and `node tests/translit.test.js` (live Google suggestions + word list + learning). Open `tests/test-page.html?mode=hinglish` through a local server to try the typing modes. `tests/test-page.html` runs the content script on a plain page with stubbed Chrome APIs.

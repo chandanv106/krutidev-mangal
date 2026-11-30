@@ -1,4 +1,4 @@
-importScripts("ai.js");
+importScripts("ai.js", "words.js");
 
 const MENUS = [
   { id: "kd", title: "कृतिदेव → मंगल (Kruti Dev → Mangal)", contexts: ["selection", "editable"] },
@@ -41,13 +41,47 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 // Google Input Tools: the same Hinglish -> Hindi engine as Gmail's Hindi typing
-async function transliterate(text) {
+async function googleTranslit(text) {
   const url = "https://inputtools.google.com/request?itc=hi-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage&text="
     + encodeURIComponent(text);
   const r = await fetch(url);
   const j = await r.json();
   if (j[0] !== "SUCCESS" || !j[1] || !j[1][0]) throw new Error("transliteration failed");
   return j[1][0][1];
+}
+
+/**
+ * Suggestions for one Hinglish word, best first:
+ *   1. the word the user picked last time for this spelling
+ *   2. the registry word list (words.js)
+ *   3. Google, plus the क्ष spelling for words said with "chh" (chetrafal -> क्षेत्रफल)
+ */
+async function transliterate(text) {
+  const key = text.trim().toLowerCase();
+  const { learned = {} } = await chrome.storage.local.get("learned");
+  const first = [learned[key], RegistryWords[key]].filter(Boolean);
+  let google = [];
+  try {
+    google = await googleTranslit(text);
+  } catch (err) {
+    if (!first.length) throw err;
+  }
+  if (/^chh?[ae]/.test(key)) {
+    const alt = await googleTranslit(key.replace(/^chh?/, "ksh")).catch(() => []);
+    if (alt[0]) google.splice(1, 0, alt[0]);
+  }
+  return [...new Set([...first, ...google])].slice(0, 6);
+}
+
+/** Remember the suggestion the user picked, so it comes first next time. */
+async function learnWord(raw, word) {
+  const key = raw.trim().toLowerCase();
+  const { learned = {} } = await chrome.storage.local.get("learned");
+  delete learned[key];
+  learned[key] = word;
+  const keys = Object.keys(learned);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 1000))) delete learned[k];   // keep the newest 1000
+  await chrome.storage.local.set({ learned });
 }
 
 async function hinglishText(text) {
@@ -62,6 +96,10 @@ async function hinglishText(text) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg.type === "learn") {
+    learnWord(msg.raw, msg.word).then(() => reply({ ok: true }), () => reply({ ok: false }));
+    return true;
+  }
   if (msg.type === "translit") {
     transliterate(msg.text).then((cands) => reply({ cands }), (err) => reply({ error: err.message }));
     return true;
