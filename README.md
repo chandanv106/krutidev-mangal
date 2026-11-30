@@ -9,6 +9,7 @@ On a website you turn it on for:
 - **Typing in Hinglish:** type `ram kumar` and press Space to get `राम कुमार`. A small box shows other spellings to pick from (↑↓). This uses Google's Hindi typing service, with a rough offline fallback if the internet is down.
 - **Pasting:** copy from a Kruti Dev Word file and paste. It becomes Mangal by itself, and English parts (Aadhaar no., etc.) stay English.
 - **Big text editors too:** works inside rich editors such as the Deed Recital editor on e-Nibandhan (Bihar). There the bar sits in the editor's bottom-right corner, so it doesn't cover the editor's own toolbar.
+- **e-Nibandhan safe:** on enibandhan.bihar.gov.in it never writes the symbols the site refuses (`? ! $ ^ ~` and the backtick). If a box contains a word the site blocks, such as `eval` (even inside "evaluation"), `console` or `onclick`, a warning appears.
 - **Fixes:** half letters, ि matra, reph (र्), conjuncts (क्र, त्र, द्ध, श्र…) and `%` used as a colon are all fixed automatically, without AI.
 - **✨ AI check (optional):** finds remaining spelling mistakes, shows them in red/green, and changes nothing until you press "लागू करें". It is told never to change names, numbers or dates.
 

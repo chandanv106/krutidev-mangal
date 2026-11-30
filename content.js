@@ -31,6 +31,65 @@
     else updateBar();
   });
 
+  // ------------------------------------------------------- site rules
+  // e-Nibandhan (Bihar registry) rejects these symbols and these words anywhere in
+  // the text ("List of Unsupported Characters" on the Deed Recital page).
+  const SITE_RULES = [{
+    match: /(^|\.)enibandhan\.bihar\.gov\.in$/i,
+    name: "e-Nibandhan",
+    chars: "?!$^~`",
+    words: ("onafterprint onafterscriptexecute onanimationcancel onanimationend onanimationiteration onanimationstart " +
+      "onauxclick onbeforeactivate onbeforecopy onbeforecut onbeforedeactivate onbeforepaste onbeforeprint " +
+      "onbeforescriptexecute onbeforeunload onbegin onblur onbounce oncanplay oncanplaythrough onchange onclick " +
+      "onclose oncontextmenu oncopy oncuechange oncut ondblclick ondeactivate ondrag ondragend ondragenter " +
+      "ondragleave ondragover ondragstart ondrop ondurationchange onend onended onerror onfinish onfocus onfocusin " +
+      "onfocusout onfullscreenchange onhashchange oninput oninvalid onkeydown onkeypress onkeyup onload onloadeddata " +
+      "onloadedmetadata onloadend onloadstart onmessage onmousedown onmouseenter onmouseleave onmousemove onmouseout " +
+      "onmouseover onmouseup onmousewheel onmozfullscreenchange onpagehide onpageshow onpaste onpause onplay " +
+      "onplaying onpointerdown onpointerenter onpointerleave onpointermove onpointerout onpointerover " +
+      "onpointerrawupdate onpointerup onpopstate onprogress onreadystatechange onrepeat onreset onresize onscroll " +
+      "onsearch onseeked onseeking onselect onselectionchange onselectstart onshow onstart onsubmit ontimeupdate " +
+      "ontoggle ontouchend ontouchmove ontouchstart ontransitioncancel ontransitionend ontransitionrun " +
+      "ontransitionstart onunhandledrejection onunload onvolumechange onwaiting onwebkitanimationend " +
+      "onwebkitanimationiteration onwebkitanimationstart onwebkittransitionend onwheel eval console throw " +
+      "javascript onactivate").split(" "),
+  }];
+  // (tests set __lipisetuTestHost on a local page; real pages can't reach the extension's world)
+  const siteHost = window.__lipisetuTestHost || location.hostname;
+  const siteRule = SITE_RULES.find((r) => r.match.test(siteHost)) || null;
+  const blockedCharRe = siteRule ? new RegExp("[" + siteRule.chars.replace(/[\\\]^-]/g, "\\$&") + "]", "g") : null;
+  let lastCharWarning = 0;
+
+  /** Drop the symbols this website refuses, and say so (at most every 8 seconds). */
+  function siteSafe(text) {
+    if (!blockedCharRe || !text) return text;
+    const clean = text.replace(blockedCharRe, "");
+    if (clean !== text && Date.now() - lastCharWarning > 8000) {
+      lastCharWarning = Date.now();
+      setTimeout(() => toast(`${siteRule.name} ये चिन्ह नहीं लेता, इसलिए हटा दिए:  ${siteRule.chars.split("").join("  ")}`, [], 6000), 0);
+    }
+    return clean;
+  }
+
+  /** Blocked words the site may refuse (it matches them inside longer words too, e.g. "evaluation"). */
+  function blockedWordsIn(text) {
+    if (!siteRule || !text) return [];
+    const lower = text.toLowerCase();
+    const found = [];
+    for (const w of siteRule.words) {
+      const i = lower.indexOf(w);
+      if (i < 0) continue;
+      const whole = (text.slice(0, i).match(/[A-Za-z]*$/)[0] + text.slice(i).match(/^[A-Za-z]*/)[0]);
+      found.push(whole.toLowerCase() === w ? w : `${w} ("${whole}" में)`);
+    }
+    return [...new Set(found)];
+  }
+
+  function warnBlockedWords(el) {
+    const found = blockedWordsIn(getFieldText(el));
+    if (found.length) toast(`⚠ ${siteRule.name} ये शब्द नहीं लेता, बदल दें:\n${found.join(", ")}`, [], 10000);
+  }
+
   // ---------------------------------------------------------------- fields
   const TEXT_INPUT_TYPES = /^(text|search|url|tel)$/i;
 
@@ -156,6 +215,7 @@
   }
 
   function insertAtSelection(el, text) {
+    text = siteSafe(text);
     if (isTextField(el)) {
       if (el.tagName === "INPUT") text = text.replace(/\s*\n\s*/g, " ");
       const start = el.selectionStart;
@@ -171,6 +231,7 @@
   const getFieldText = (el) => (isTextField(el) ? el.value : el.innerText);
 
   function setFieldText(el, text) {
+    text = siteSafe(text);
     if (isTextField(el)) return replaceRange(el, 0, el.value.length, text);
     el.focus();
     const range = document.createRange();
@@ -200,7 +261,7 @@
   }
 
   function renderWord() {
-    const text = KD.toUnicode(word.raw);
+    const text = siteSafe(KD.toUnicode(word.raw));
     replaceBefore(word.el, word.rendered.length, text);
     word.rendered = text;
   }
@@ -221,6 +282,15 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "k" || e.key === "K") && isField(el)) {
       e.preventDefault();
       cycleMode();
+      return;
+    }
+    // In Kruti Dev mode ~ ^ ` are letter keys (् ‘ ृ) and get converted; elsewhere they would
+    // reach the box as they are, which this site refuses.
+    if (blockedCharRe && isField(el) && e.key.length === 1 && siteRule.chars.includes(e.key) &&
+        !e.ctrlKey && !e.metaKey && !typingActive(el)) {
+      e.preventDefault();
+      if (comp) commitComp("");
+      siteSafe(e.key);
       return;
     }
     if (hinglishActive(el)) {
@@ -398,7 +468,7 @@
   /** Insert in order, even when an earlier word is still waiting for its suggestion. */
   function queueInsert(el, textOrPromise) {
     insertQueue = insertQueue.then(async () => {
-      const text = await textOrPromise;
+      const text = siteSafe(await textOrPromise);
       if (!text) return;
       const focused = deepActive() === el || el.contains(deepActive());
       if (isTextField(el)) {
@@ -432,7 +502,7 @@
   }
 
   // ------------------------------------------------------------- paste
-  const KRUTI_FONT = /kruti|devlys/i;
+  const KRUTI_FONT = /kruti|kunti|devlys/i;
 
   /** Word/Excel copies carry the font name; convert only the runs typed in Kruti Dev. */
   function convertHtml(html, plain) {
@@ -531,6 +601,7 @@
     }
     actions.push({ label: "✨ AI जाँच", run: () => aiCheck(el) });
     toast("कृतिदेव से मंगल (Unicode) में बदला गया", actions);
+    if (siteRule) setTimeout(() => warnBlockedWords(el), 4600);
     if (settings.aiAfterPaste) aiCheck(el);
   }, true);
 
@@ -792,7 +863,9 @@
     if (enabled && isField(el)) showBar(el);
   }, true);
   document.addEventListener("focusout", (e) => {
-    if (comp && comp.el === fieldOf(eventTarget(e))) commitComp("");
+    const left = fieldOf(eventTarget(e));
+    if (comp && comp.el === left) commitComp("");
+    if (enabled && siteRule && isField(left)) setTimeout(() => warnBlockedWords(left), 200);
     setTimeout(() => { if (!isField(fieldOf(deepActive()))) hideBar(); }, 150);
   }, true);
   window.addEventListener("scroll", placeBar, true);
