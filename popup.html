@@ -38,7 +38,14 @@
 
 <section>
   <h4>सेटिंग</h4>
-  <label><input type="checkbox" id="typing"> टाइप करते समय कृतिदेव → मंगल (Alt+K)</label>
+  <label>टाइप करने का तरीका:
+    <select id="mode" style="width:auto;flex:1">
+      <option value="kruti">कृतिदेव कीबोर्ड → मंगल</option>
+      <option value="hinglish">Hinglish (ram → राम) → मंगल</option>
+      <option value="english">English (कुछ न बदलें)</option>
+    </select>
+  </label>
+  <div class="msg" style="margin:-2px 0 4px">Alt+K से भी बदल सकते हैं</div>
   <label>पेस्ट करने पर:
     <select id="paste" style="width:auto;flex:1">
       <option value="auto">कृतिदेव पहचान कर बदलें</option>
@@ -51,9 +58,9 @@
 
 <section>
   <h4>यहाँ बदलें (कॉपी-पेस्ट के लिए)</h4>
-  <select id="mode">
+  <select id="convMode">
     <option value="kd">कृतिदेव → मंगल</option>
-    <option value="hinglish">Hinglish → हिंदी (AI)</option>
+    <option value="hinglish">Hinglish → हिंदी</option>
     <option value="english">English → हिंदी अनुवाद (AI)</option>
   </select>
   <textarea id="in" placeholder="यहाँ टेक्स्ट पेस्ट करें…" style="margin-top:8px"></textarea>
@@ -66,6 +73,7 @@
 <footer><a href="#" id="openOptions">⚙ AI की सेटिंग (API key)</a></footer>
 
 <script src="converter.js"></script>
+<script src="translit.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

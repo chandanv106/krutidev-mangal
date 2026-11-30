@@ -3,7 +3,8 @@
 A Chrome extension for registry websites that only accept Mangal (Unicode) Hindi.
 On a website you turn it on for:
 
-- **Typing:** type on the keyboard exactly as in Kruti Dev and Mangal Hindi appears in the box.
+- **Typing in Kruti Dev:** type on the keyboard exactly as in Kruti Dev and Mangal Hindi appears in the box.
+- **Typing in Hinglish:** type `ram kumar` and press Space to get `राम कुमार`. A small box shows other spellings to pick from (↑↓). This uses Google's Hindi typing service, with a rough offline fallback if the internet is down.
 - **Pasting:** copy from a Kruti Dev Word file and paste. It becomes Mangal by itself, and English parts (Aadhaar no., etc.) stay English.
 - **Fixes:** half letters, ि matra, reph (र्), conjuncts (क्र, त्र, द्ध, श्र…) and `%` used as a colon are all fixed automatically, without AI.
 - **✨ AI check (optional):** finds remaining spelling mistakes, shows them in red/green, and changes nothing until you press "लागू करें". It is told never to change names, numbers or dates.
@@ -26,8 +27,11 @@ On a website you turn it on for:
 1. रजिस्ट्री वेबसाइट खोलें (login कर लें)।
 2. नारंगी **म** icon दबाएँ → **इस वेबसाइट पर चालू करें** → Chrome पूछेगा → **Allow** दबाएँ।
 3. बस! अब किसी भी box में click करें, ऊपर काली पट्टी दिखेगी:
-   - `⌨ हिंदी (कृतिदेव)`: नारंगी हो तो कृतिदेव से टाइप करें, मंगल में आएगा। English लिखना हो तो इसे दबाएँ या **Alt+K**।
-   - `⟳ पूरा बदलें`: box में पहले से पड़ा कृतिदेव टेक्स्ट एक बार में मंगल में बदलें।
+   - `कृतिदेव | Hinglish | English`: जो नारंगी है, उसी तरीके से टाइप होगा। **Alt+K** से भी बदलें।
+     - **कृतिदेव:** पहले की तरह कृतिदेव कीबोर्ड से टाइप करें, मंगल में आएगा।
+     - **Hinglish:** `ram kumar putra shyam lal` टाइप करें। हर शब्द के बाद **Space** दबाते ही हिंदी में आएगा। नीचे छोटे box में दूसरे शब्द दिखते हैं: ↓ से चुनें, फिर Space। कोई शब्द English में ही रखना हो तो **Esc** दबाएँ। पूर्ण विराम **।** के लिए `|` दबाएँ।
+     - **English:** कुछ नहीं बदलेगा।
+   - `⟳ पूरा बदलें`: box में पहले से पड़ा कृतिदेव (या Hinglish मोड में Hinglish) टेक्स्ट एक बार में मंगल में बदलें।
    - `✨ AI जाँच`: गलतियाँ जाँचें (नीचे step 4 चाहिए)।
 
 **4. AI चालू करें (मुफ़्त, एक बार)**
@@ -53,10 +57,11 @@ After changing files in this folder, open `chrome://extensions` → press ⟳ on
 
 | File | What it does |
 |---|---|
+| `translit.js` | Offline Hinglish → Hindi fallback (rough). The main engine is Google Input Tools, called from `background.js`. |
 | `converter.js` | Kruti Dev → Unicode (table + ि/reph reordering) and Kruti Dev detection. No network. |
-| `content.js` | In-page: live typing (keydown capture, so sites that block English keys still work), paste conversion (reads the font name from Word's HTML), the floating bar, the AI review dialog, right-click handling. |
+| `content.js` | In-page: Kruti Dev live typing, Hinglish suggestion box (letters stay in the box until Space, so key-blocking sites can't interfere), live typing (keydown capture, so sites that block English keys still work), paste conversion (reads the font name from Word's HTML), the floating bar, the AI review dialog, right-click handling. |
 | `background.js` | Right-click menu, per-site script registration (only sites you turn on get the script), AI messages. |
 | `ai.js` | Gemini (auto-picks the newest flash model for the key) or Claude. The key stays in the extension, never in the page. |
 | `popup.*`, `options.*` | Popup UI and AI settings. |
 
-Tests: `node tests/converter.test.js` (60 checks). `tests/test-page.html` runs the content script on a plain page with stubbed Chrome APIs.
+Tests: `node tests/converter.test.js` (64 checks). Open `tests/test-page.html?mode=hinglish` through a local server to try the typing modes. `tests/test-page.html` runs the content script on a plain page with stubbed Chrome APIs.

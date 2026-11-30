@@ -81,5 +81,11 @@ for (const [text, want] of detect) {
   if (looksLikeKruti(text) !== want) { failed++; console.log(`FAIL detect "${text}" -> ${!want}`); }
 }
 
-console.log(failed ? `\n${failed} failed` : `\nAll ${CASES.length + 1 + detect.length} checks passed`);
+const { toHindi } = require("../translit.js");
+const TRANSLIT = [["hindi", "हिंदी"], ["vikreta", "विक्रेता"], ["mera naam", "मेरा नाम"], ["plot 42, ward 7", "प्लोत 42, वर्द 7"]];
+for (const [text, want] of TRANSLIT) {
+  if (toHindi(text) !== want) { failed++; console.log(`FAIL translit "${text}" -> ${toHindi(text)}`); }
+}
+
+console.log(failed ? `\n${failed} failed` : `\nAll ${CASES.length + 1 + detect.length + TRANSLIT.length} checks passed`);
 process.exit(failed ? 1 : 0);

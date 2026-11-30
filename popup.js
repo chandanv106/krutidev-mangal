@@ -9,8 +9,8 @@ async function init() {
     if (/^https?:$/.test(url.protocol)) origin = url.origin;
   } catch (_) {}
 
-  const s = await chrome.storage.local.get({ sites: [], typing: true, paste: "auto", aiAfterPaste: false });
-  $("typing").checked = s.typing;
+  const s = await chrome.storage.local.get({ sites: [], mode: "kruti", paste: "auto", aiAfterPaste: false });
+  $("mode").value = s.mode;
   $("paste").value = s.paste;
   $("aiAfterPaste").checked = s.aiAfterPaste;
   showSite(s.sites);
@@ -47,7 +47,8 @@ $("toggleSite").addEventListener("click", async () => {
   showSite(sites);
 });
 
-for (const id of ["typing", "aiAfterPaste"]) {
+$("mode").addEventListener("change", () => chrome.storage.local.set({ mode: $("mode").value }));
+for (const id of ["aiAfterPaste"]) {
   $(id).addEventListener("change", () => chrome.storage.local.set({ [id]: $(id).checked }));
 }
 $("paste").addEventListener("change", () => chrome.storage.local.set({ paste: $("paste").value }));
@@ -55,7 +56,7 @@ $("paste").addEventListener("change", () => chrome.storage.local.set({ paste: $(
 $("go").addEventListener("click", async () => {
   const text = $("in").value;
   if (!text.trim()) return;
-  const mode = $("mode").value;
+  const mode = $("convMode").value;
   const msg = $("goMsg");
   msg.className = "msg";
   let result = mode === "kd" ? KrutiDev.toUnicodeMixed(text) : null;
@@ -67,8 +68,12 @@ $("go").addEventListener("click", async () => {
     return res.text;
   };
   try {
-    if (mode !== "kd") {
-      msg.textContent = "AI काम कर रहा है…";
+    if (mode === "hinglish") {
+      msg.textContent = "बदल रहा है…";
+      result = await hinglishToHindi(text);
+      $("out").value = result;
+    } else if (mode === "english") {
+      msg.textContent = "AI अनुवाद कर रहा है…";
       result = await ai(mode, text);
       $("out").value = result;
     }
@@ -82,9 +87,19 @@ $("go").addEventListener("click", async () => {
     }
   } catch (err) {
     msg.className = "msg err";
-    msg.textContent = "AI: " + err.message + (mode === "kd" ? " (बिना AI वाला नतीजा नीचे है)" : "");
+    msg.textContent = "AI: " + err.message + (mode !== "english" ? " (बिना AI वाला नतीजा नीचे है)" : "");
   }
 });
+
+async function hinglishToHindi(text) {
+  const words = [...new Set(text.match(/[A-Za-z]+/g) || [])];
+  const map = new Map();
+  await Promise.all(words.map(async (w) => {
+    const res = await chrome.runtime.sendMessage({ type: "translit", text: w }).catch(() => null);
+    map.set(w, res && res.cands && res.cands[0] ? res.cands[0] : Translit.toHindi(w));
+  }));
+  return text.replace(/[A-Za-z]+/g, (w) => map.get(w));
+}
 
 $("copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("out").value);

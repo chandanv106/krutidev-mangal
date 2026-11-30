@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "कृतिदेव → मंगल (Kruti Dev to Mangal + AI)",
   "short_name": "KrutiDev→Mangal",
-  "version": "1.0.0",
-  "description": "Type or paste Kruti Dev and get Unicode Hindi (Mangal) on any website, with AI spelling check.",
+  "version": "1.1.0",
+  "description": "Type in Kruti Dev or Hinglish, or paste Kruti Dev, and get Unicode Hindi (Mangal) on any website, with AI spelling check.",
   "action": { "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" } },
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "background": { "service_worker": "background.js" },
@@ -11,7 +11,8 @@
   "permissions": ["contextMenus", "storage", "scripting", "activeTab"],
   "host_permissions": [
     "https://generativelanguage.googleapis.com/*",
-    "https://api.anthropic.com/*"
+    "https://api.anthropic.com/*",
+    "https://inputtools.google.com/*"
   ],
   "optional_host_permissions": ["http://*/*", "https://*/*"]
 }

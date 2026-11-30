@@ -9,7 +9,7 @@
 </style>
 <script>
   // Stand-ins for the extension APIs so content.js can run on a plain page
-  const store = { sites: [location.origin], typing: true, paste: "auto", aiAfterPaste: false };
+  const store = { sites: [location.origin], mode: new URLSearchParams(location.search).get("mode") || "kruti", paste: "auto", aiAfterPaste: false };
   const stub = {
     storage: {
       local: {
@@ -20,12 +20,20 @@
     },
     runtime: {
       onMessage: { addListener() {} },
-      sendMessage: async (m) => ({ text: m.text.replace("पुत्र", "पुत्री") }),
+      sendMessage: async (m) => {
+        if (m.type === "translit") {
+          const r = await fetch("https://inputtools.google.com/request?itc=hi-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage&text=" + encodeURIComponent(m.text));
+          const j = await r.json();
+          return { cands: j[1][0][1] };
+        }
+        return { text: m.text.replace("पुत्र", "पुत्री") };
+      },
     },
   };
   Object.defineProperty(window, "chrome", { value: stub, configurable: true });
 </script>
 <script src="../converter.js"></script>
+<script src="../translit.js"></script>
 <script src="../content.js"></script>
 </head>
 <body>

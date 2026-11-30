@@ -2,7 +2,7 @@ importScripts("ai.js");
 
 const MENUS = [
   { id: "kd", title: "कृतिदेव → मंगल (Kruti Dev → Mangal)", contexts: ["selection", "editable"] },
-  { id: "hinglish", title: "Hinglish → हिंदी (AI)", contexts: ["selection"] },
+  { id: "hinglish", title: "Hinglish → हिंदी", contexts: ["selection"] },
   { id: "english", title: "English → हिंदी अनुवाद (AI)", contexts: ["selection"] },
   { id: "correct", title: "✨ AI से गलतियाँ ठीक करें", contexts: ["selection"] },
 ];
@@ -20,7 +20,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id, frameIds: [frameId] },
-      files: ["converter.js", "content.js"],
+      files: ["converter.js", "translit.js", "content.js"],
     });
   } catch (_) {
     return; // chrome:// pages, the Web Store and PDFs cannot be changed
@@ -31,16 +31,41 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   const { text } = (await send({ type: "get-selection" })) || {};
   if (!text) return send({ type: "toast", text: "पहले टेक्स्ट चुनें (select करें)" });
-  send({ type: "toast", text: "AI काम कर रहा है…", ms: 60000 });
+  send({ type: "toast", text: "बदल रहा है…", ms: 60000 });
   try {
-    const result = await askAI(info.menuItemId, text);
+    const result = info.menuItemId === "hinglish" ? await hinglishText(text) : await askAI(info.menuItemId, text);
     send({ type: "put-result", text: result });
   } catch (err) {
     send({ type: "toast", text: "AI: " + err.message, ms: 8000 });
   }
 });
 
+// Google Input Tools: the same Hinglish -> Hindi engine as Gmail's Hindi typing
+async function transliterate(text) {
+  const url = "https://inputtools.google.com/request?itc=hi-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage&text="
+    + encodeURIComponent(text);
+  const r = await fetch(url);
+  const j = await r.json();
+  if (j[0] !== "SUCCESS" || !j[1] || !j[1][0]) throw new Error("transliteration failed");
+  return j[1][0][1];
+}
+
+async function hinglishText(text) {
+  const words = [...new Set(text.match(/[A-Za-z]+/g) || [])];
+  const map = new Map();
+  try {
+    await Promise.all(words.map(async (w) => map.set(w, (await transliterate(w))[0])));
+  } catch (_) {
+    return askAI("hinglish", text);   // Google unreachable: let the AI do it
+  }
+  return text.replace(/[A-Za-z]+/g, (w) => map.get(w) || w);
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg.type === "translit") {
+    transliterate(msg.text).then((cands) => reply({ cands }), (err) => reply({ error: err.message }));
+    return true;
+  }
   if (msg.type === "ai") {
     askAI(msg.mode, msg.text).then((text) => reply({ text }), (err) => reply({ error: err.message }));
     return true;
@@ -60,11 +85,15 @@ const scriptId = (origin) => "site-" + origin.replace(/[^a-z0-9]/gi, "_");
 async function registerSite(origin) {
   const id = scriptId(origin);
   const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
-  if (existing.length) return;
+  if (existing.length) {
+    // an older version may have registered a shorter file list
+    await chrome.scripting.updateContentScripts([{ id, js: ["converter.js", "translit.js", "content.js"] }]);
+    return;
+  }
   await chrome.scripting.registerContentScripts([{
     id,
     matches: [origin + "/*"],
-    js: ["converter.js", "content.js"],
+    js: ["converter.js", "translit.js", "content.js"],
     allFrames: true,
     runAt: "document_idle",
     persistAcrossSessions: true,
@@ -87,7 +116,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       await chrome.storage.local.set({ sites });
       await registerSite(msg.origin);
       if (msg.tabId != null) {
-        await chrome.scripting.executeScript({ target: { tabId: msg.tabId, allFrames: true }, files: ["converter.js", "content.js"] }).catch(() => {});
+        await chrome.scripting.executeScript({ target: { tabId: msg.tabId, allFrames: true }, files: ["converter.js", "translit.js", "content.js"] }).catch(() => {});
       }
     })().then(() => reply({ ok: true }), (err) => reply({ error: err.message }));
     return true;

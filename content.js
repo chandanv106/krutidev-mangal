@@ -1,8 +1,11 @@
 /*
  * Runs inside web pages.
- *  - On a site that is turned ON: Kruti Dev typing becomes Unicode as you type,
+ *  - On a site that is turned ON, three typing modes:
+ *      kruti    - Kruti Dev keys become Unicode Hindi as you type
+ *      hinglish - "ram kumar" + Space becomes "राम कुमार" (suggestion box like Google Input Tools)
+ *      english  - nothing is changed
  *    Kruti Dev pastes are converted, and a small bar above the box offers
- *    "convert this box" and "AI check".
+ *    the mode switch, "convert this box" and "AI check".
  *  - On any site: answers the right-click menu (convert / replace the selection).
  */
 (() => {
@@ -10,7 +13,9 @@
   window.__kdMangalLoaded = true;
 
   const KD = window.KrutiDev;
-  const settings = { typing: true, paste: "auto", aiAfterPaste: false, sites: [] };
+  const settings = { mode: "kruti", paste: "auto", aiAfterPaste: false, sites: [] };
+  const MODES = ["kruti", "hinglish", "english"];
+  const MODE_NAMES = { kruti: "कृतिदेव", hinglish: "Hinglish", english: "English" };
   let enabled = false;
   let busy = false;      // true while we write into a box ourselves
   let word = null;       // the Kruti Dev word being typed: { el, start, raw, len }
@@ -22,7 +27,7 @@
   chrome.storage.onChanged.addListener((changes) => {
     for (const [k, v] of Object.entries(changes)) if (k in settings) settings[k] = v.newValue;
     enabled = settings.sites.includes(location.origin);
-    if (!enabled) hideBar();
+    if (!enabled) { hideBar(); closeComp(); }
     else updateBar();
   });
 
@@ -90,7 +95,7 @@
   }
 
   // ------------------------------------------------------- live typing
-  const typingActive = (el) => enabled && settings.typing && isTextField(el);
+  const typingActive = (el) => enabled && settings.mode === "kruti" && isTextField(el);
 
   function typeChars(el, chars) {
     const caret = el.selectionStart === el.selectionEnd ? el.selectionStart : -1;
@@ -124,7 +129,11 @@
     const el = eventTarget(e);
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "k" || e.key === "K") && isTextField(el)) {
       e.preventDefault();
-      toggleTyping();
+      cycleMode();
+      return;
+    }
+    if (hinglishActive(el)) {
+      if (hinglishKey(e, el)) e.preventDefault();
       return;
     }
     if (!typingActive(el)) return;
@@ -147,6 +156,22 @@
   document.addEventListener("beforeinput", (e) => {
     if (busy) return;
     const el = eventTarget(e);
+    if (hinglishActive(el) && e.inputType === "insertText" && e.data) {
+      // text that arrived without key presses (on-screen keyboard, autofill)
+      e.preventDefault();
+      for (const ch of e.data) {
+        if (/[a-zA-Z]/.test(ch)) {
+          if (!comp || comp.el !== el) { if (comp) commitComp(""); comp = { el, raw: "", sel: 0, cands: [] }; }
+          comp.raw += ch;
+        } else if (comp) {
+          commitComp(ch);
+        } else {
+          queueInsert(el, ch);
+        }
+      }
+      if (comp) refreshComp();
+      return;
+    }
     if (!typingActive(el)) return;
     if (e.inputType === "insertText" && e.data && !/^\s+$/.test(e.data)) {
       e.preventDefault();
@@ -165,14 +190,134 @@
     }
   }, true);
 
-  document.addEventListener("mousedown", () => { word = null; }, true);
-
-  function toggleTyping() {
-    settings.typing = !settings.typing;
+  document.addEventListener("mousedown", (e) => {
     word = null;
-    chrome.storage.local.set({ typing: settings.typing });
+    if (comp && !(host && e.composedPath().includes(host))) commitComp("");
+  }, true);
+
+  function setMode(mode) {
+    if (comp) commitComp("");
+    settings.mode = mode;
+    word = null;
+    chrome.storage.local.set({ mode });
     updateBar();
-    toast(settings.typing ? "कृतिदेव टाइपिंग चालू (Alt+K से बंद करें)" : "English टाइपिंग (Alt+K से हिंदी)");
+  }
+
+  function cycleMode() {
+    const next = MODES[(MODES.indexOf(settings.mode) + 1) % MODES.length];
+    setMode(next);
+    toast(`टाइपिंग: ${MODE_NAMES[next]}  (Alt+K से बदलें)`);
+  }
+
+  // ------------------------------------------------------ Hinglish typing
+  // Letters collect in a small box under the field (so sites that block English
+  // letters cannot interfere); Space puts the chosen Hindi word into the field.
+  const hinglishActive = (el) => enabled && settings.mode === "hinglish" && isTextField(el);
+  const suggestCache = new Map();
+  let comp = null;          // { el, raw, sel, cands }
+  let insertQueue = Promise.resolve();
+  let suggestTimer = null;
+
+  function hinglishKey(e, el) {
+    if (e.ctrlKey || e.metaKey || e.altKey) { if (comp) commitComp(""); return false; }
+    const k = e.key;
+    if (/^[a-zA-Z]$/.test(k)) {
+      if (!comp || comp.el !== el) { if (comp) commitComp(""); comp = { el, raw: "", sel: 0, cands: [] }; }
+      comp.raw += k;
+      comp.sel = 0;
+      refreshComp();
+      return true;
+    }
+    if (!comp) {
+      if (k === "|") { queueInsert(el, "।"); return true; }
+      return false;
+    }
+    switch (k) {
+      case "Backspace":
+        comp.raw = comp.raw.slice(0, -1);
+        comp.sel = 0;
+        if (comp.raw) refreshComp(); else closeComp();
+        return true;
+      case "Escape": {             // keep it in English letters
+        const c = comp;
+        closeComp();
+        queueInsert(c.el, c.raw);
+        return true;
+      }
+      case "ArrowDown": case "ArrowUp": {
+        const n = comp.cands.length;
+        if (n) comp.sel = (comp.sel + (k === "ArrowDown" ? 1 : n - 1)) % n;
+        renderComp();
+        return true;
+      }
+      case " ": commitComp(" "); return true;
+      case "Enter": commitComp(""); return true;
+      case "Tab": commitComp(""); return false;
+      default:
+        if (k.length === 1) { commitComp(k === "|" ? "।" : k); return true; }
+        if (k !== "Shift" && k !== "CapsLock") commitComp("");
+        return false;
+    }
+  }
+
+  async function suggestions(raw) {
+    const key = raw.toLowerCase();
+    if (suggestCache.has(key)) return suggestCache.get(key);
+    let cands = null;
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "translit", text: raw });
+      if (res && res.cands && res.cands.length) cands = res.cands;
+    } catch (_) {}
+    const list = cands ? [...cands] : [Translit.toHindi(raw)];
+    if (!list.includes(raw)) list.push(raw);          // last choice: keep the English letters
+    if (cands) suggestCache.set(key, list);
+    return list;
+  }
+
+  function refreshComp() {
+    const c = comp;
+    c.cands = suggestCache.get(c.raw.toLowerCase()) || [];
+    renderComp();
+    clearTimeout(suggestTimer);
+    if (c.cands.length) return;
+    suggestTimer = setTimeout(async () => {
+      const raw = c.raw;
+      const list = await suggestions(raw);
+      if (comp === c && c.raw === raw) { c.cands = list; renderComp(); }
+    }, 60);
+  }
+
+  function commitComp(after) {
+    const c = comp;
+    if (!c) return;
+    closeComp();
+    const ready = c.cands.length ? Promise.resolve(c.cands[c.sel] ?? c.cands[0]) : suggestions(c.raw).then((l) => l[0]);
+    const timed = Promise.race([ready, new Promise((r) => setTimeout(() => r(Translit.toHindi(c.raw)), 2500))]);
+    queueInsert(c.el, timed.then((text) => text + after));
+  }
+
+  /** Insert in order, even when an earlier word is still waiting for its suggestion. */
+  function queueInsert(el, textOrPromise) {
+    insertQueue = insertQueue.then(async () => {
+      const text = await textOrPromise;
+      if (!text) return;
+      if (deepActive() === el) {
+        replaceRange(el, el.selectionStart, el.selectionEnd, text);
+      } else {
+        el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }).catch(() => {});
+  }
+
+  /** Hinglish words in a whole text -> Hindi, leaving Hindi, numbers and punctuation alone. */
+  async function hinglishText(text) {
+    const words = [...new Set(text.match(/[A-Za-z]+/g) || [])];
+    const map = new Map();
+    for (let i = 0; i < words.length; i += 6) {
+      await Promise.all(words.slice(i, i + 6).map(async (w) => map.set(w, (await suggestions(w))[0])));
+    }
+    return text.replace(/[A-Za-z]+/g, (w) => map.get(w) || w);
   }
 
   // ------------------------------------------------------------- paste
@@ -229,7 +374,24 @@
     const plain = e.clipboardData.getData("text/plain");
     let out = null;
     if (html && KRUTI_FONT.test(html)) out = convertHtml(html, plain);
-    else if (settings.paste === "always" ? !/[ऀ-ॿ]/.test(plain) : KD.looksLikeKruti(plain)) out = KD.toUnicode(plain);
+    else if (KD.looksLikeKruti(plain) || (settings.paste === "always" && settings.mode === "kruti" && !/[\u0900-\u097F]/.test(plain))) out = KD.toUnicode(plain);
+    else if (settings.mode === "hinglish" && isTextField(el) && /[A-Za-z]/.test(plain)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (comp) commitComp("");
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      toast("Hinglish → हिंदी बदल रहा है…", [], 30000);
+      hinglishText(plain).then((hindi) => {
+        if (el.tagName === "INPUT") hindi = hindi.replace(/\s*\n\s*/g, " ");
+        replaceRange(el, start, end, hindi);
+        toast("Hinglish से हिंदी (मंगल) में बदला गया", [
+          { label: "वापस करें (Undo)", run: () => { if (el.value.slice(start, start + hindi.length) === hindi) replaceRange(el, start, start + hindi.length, plain); } },
+          { label: "✨ AI जाँच", run: () => aiCheck(el) },
+        ]);
+      });
+      return;
+    }
     if (out == null || out === plain) return;
 
     e.preventDefault();
@@ -288,7 +450,48 @@
   }
 
   // ---------------------------------------------------------------- UI
-  let host, shadow, bar, toastBox, toastTimer, barField;
+  let host, shadow, bar, toastBox, toastTimer, barField, compBox;
+
+  function renderComp() {
+    ui();
+    const c = comp;
+    if (!c) return;
+    compBox.innerHTML = "";
+    const raw = document.createElement("div");
+    raw.className = "raw";
+    raw.textContent = c.raw;
+    compBox.appendChild(raw);
+    if (!c.cands.length) {
+      const wait = document.createElement("div");
+      wait.className = "c";
+      wait.textContent = "…";
+      compBox.appendChild(wait);
+    }
+    c.cands.forEach((text, i) => {
+      const row = document.createElement("div");
+      row.className = "c" + (i === c.sel ? " sel" : "") + (text === c.raw ? " en" : "");
+      row.textContent = text === c.raw ? `${text} (English)` : text;
+      row.addEventListener("click", () => { c.sel = i; commitComp(" "); });
+      compBox.appendChild(row);
+    });
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.textContent = "Space = लगाएँ · ↑↓ = दूसरा शब्द · Esc = English";
+    compBox.appendChild(hint);
+
+    compBox.style.display = "block";
+    const r = c.el.getBoundingClientRect();
+    const h = compBox.offsetHeight;
+    const top = r.bottom + 4 + h <= innerHeight ? r.bottom + 4 : Math.max(0, r.top - h - 40);
+    compBox.style.top = `${top}px`;
+    compBox.style.left = `${Math.max(4, Math.min(r.left, innerWidth - compBox.offsetWidth - 4))}px`;
+  }
+
+  function closeComp() {
+    comp = null;
+    clearTimeout(suggestTimer);
+    if (compBox) compBox.style.display = "none";
+  }
 
   function ui() {
     if (shadow) return shadow;
@@ -318,28 +521,48 @@
         .review ins { background: #dcfce7; color: #166534; text-decoration: none; font-weight: 600; }
         .review .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid #e5e7eb; }
         .review .apply { background: #16a34a; } .review .cancel { background: #6b7280; }
+        .comp { position: fixed; display: none; min-width: 180px; background: #fff; color: #111; border: 1px solid #d1d5db;
+                border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); overflow: hidden; }
+        .comp .raw { padding: 4px 10px; font-size: 13px; color: #6b7280; background: #f3f4f6; font-family: system-ui, sans-serif; }
+        .comp .c { padding: 5px 10px; font-size: 18px; cursor: pointer; }
+        .comp .c.sel { background: #ffedd5; color: #9a3412; font-weight: 600; }
+        .comp .c.en { font-size: 14px; color: #6b7280; font-family: system-ui, sans-serif; }
+        .comp .hint { padding: 3px 10px; font-size: 11px; color: #9ca3af; border-top: 1px solid #f3f4f6; }
       </style>
       <div class="bar">
-        <button class="mode" title="Alt+K"></button>
+        <button class="mode" data-mode="kruti" title="कृतिदेव कीबोर्ड से टाइप करें (Alt+K)">कृतिदेव</button>
+        <button class="mode" data-mode="hinglish" title="ram kumar लिखें → राम कुमार (Alt+K)">Hinglish</button>
+        <button class="mode" data-mode="english" title="कुछ न बदलें (Alt+K)">English</button>
         <button class="convert" title="इस बॉक्स का पूरा कृतिदेव टेक्स्ट मंगल में बदलें">⟳ पूरा बदलें</button>
         <button class="ai" title="AI से गलतियाँ जाँचें">✨ AI जाँच</button>
       </div>
-      <div class="toast"><span class="msg"></span></div>`;
+      <div class="toast"><span class="msg"></span></div>
+      <div class="comp"></div>`;
     (document.body || document.documentElement).appendChild(host);
 
     bar = shadow.querySelector(".bar");
     toastBox = shadow.querySelector(".toast");
+    compBox = shadow.querySelector(".comp");
+    compBox.addEventListener("mousedown", (e) => e.preventDefault());
     // keep focus in the page's box when the bar is clicked
     bar.addEventListener("mousedown", (e) => e.preventDefault());
-    shadow.querySelector(".mode").addEventListener("click", () => toggleTyping());
+    for (const b of shadow.querySelectorAll(".mode")) b.addEventListener("click", () => setMode(b.dataset.mode));
     shadow.querySelector(".convert").addEventListener("click", () => {
       if (!barField) return;
       word = null;
-      const before = getFieldText(barField);
-      const after = KD.toUnicodeMixed(before);
-      if (after === before) return toast("बदलने के लिए कृतिदेव टेक्स्ट नहीं मिला");
-      setFieldText(barField, after);
-      toast("पूरा बॉक्स मंगल में बदला गया", [{ label: "✨ AI जाँच", run: () => aiCheck(barField) }]);
+      const field = barField;
+      const before = getFieldText(field);
+      const done = (after, what) => {
+        if (after === before) return toast(`बदलने के लिए ${what} टेक्स्ट नहीं मिला`);
+        setFieldText(field, after);
+        toast("पूरा बॉक्स मंगल में बदला गया", [{ label: "✨ AI जाँच", run: () => aiCheck(field) }]);
+      };
+      if (settings.mode === "hinglish") {
+        toast("Hinglish → हिंदी बदल रहा है…", [], 30000);
+        hinglishText(before).then((after) => done(after, "Hinglish"));
+      } else {
+        done(KD.toUnicodeMixed(before), "कृतिदेव");
+      }
     });
     shadow.querySelector(".ai").addEventListener("click", () => barField && aiCheck(barField));
     return shadow;
@@ -347,11 +570,11 @@
 
   function updateBar() {
     if (!bar || !barField) return;
-    const mode = shadow.querySelector(".mode");
     const canType = isTextField(barField);
-    mode.style.display = canType ? "" : "none";
-    mode.textContent = settings.typing ? "⌨ हिंदी (कृतिदेव)" : "⌨ English";
-    mode.classList.toggle("on", settings.typing);
+    for (const b of shadow.querySelectorAll(".mode")) {
+      b.style.display = canType ? "" : "none";
+      b.classList.toggle("on", b.dataset.mode === settings.mode);
+    }
     placeBar();
   }
 
@@ -378,7 +601,8 @@
     const el = eventTarget(e);
     if (enabled && isField(el)) showBar(el);
   }, true);
-  document.addEventListener("focusout", () => {
+  document.addEventListener("focusout", (e) => {
+    if (comp && comp.el === eventTarget(e)) commitComp("");
     setTimeout(() => { if (!isField(deepActive())) hideBar(); }, 150);
   }, true);
   window.addEventListener("scroll", placeBar, true);
