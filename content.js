@@ -42,6 +42,95 @@
   const isRichField = (el) => !!(el && el.isContentEditable);
   const isField = (el) => isTextField(el) || isRichField(el);
 
+  /** The box an event belongs to: an input/textarea, or the root of a rich editor (Quill, CKEditor...). */
+  function fieldOf(node) {
+    let el = node && node.nodeType === 3 ? node.parentElement : node;
+    if (isTextField(el)) return el;
+    if (!el || !el.isContentEditable) return el;
+    while (el.parentElement && el.parentElement.isContentEditable) el = el.parentElement;
+    return el;
+  }
+
+  function textNodesIn(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const out = [];
+    while (walker.nextNode()) out.push(walker.currentNode);
+    return out;
+  }
+
+  /** In a rich editor: the n characters just before the caret, and a Range covering them. */
+  function richBefore(el, n) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return null;
+    const caret = sel.getRangeAt(0);
+    if (!el.contains(caret.startContainer)) return null;
+    const nodes = textNodesIn(el);
+    let idx;
+    let offset;
+    if (caret.startContainer.nodeType === 3) {
+      idx = nodes.indexOf(caret.startContainer);
+      offset = caret.startOffset;
+    } else {
+      idx = -1;
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        if (caret.comparePoint(nodes[i], nodes[i].length) <= 0) { idx = i; offset = nodes[i].length; break; }
+      }
+    }
+    const range = caret.cloneRange();
+    if (idx < 0 || n === 0) return { text: "", range };
+    let text = "";
+    let need = n;
+    for (let i = idx; i >= 0 && need > 0; i--) {
+      const node = nodes[i];
+      const end = i === idx ? offset : node.length;
+      const take = Math.min(need, end);
+      text = node.data.slice(end - take, end) + text;
+      range.setStart(node, end - take);
+      need -= take;
+    }
+    return { text, range };
+  }
+
+  /** The n characters before the caret, or null when text is selected. */
+  function textBefore(el, n) {
+    if (isTextField(el)) {
+      if (el.selectionStart !== el.selectionEnd) return null;
+      return el.value.slice(Math.max(0, el.selectionStart - n), el.selectionStart);
+    }
+    const b = richBefore(el, n);
+    return b ? b.text : null;
+  }
+
+  /** Replace the n characters before the caret with text. */
+  function replaceBefore(el, n, text) {
+    if (isTextField(el)) {
+      const c = el.selectionStart;
+      return replaceRange(el, c - n, c, text);
+    }
+    const b = richBefore(el, n);
+    if (!b) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(b.range);
+    busy = true;
+    try {
+      if (text) document.execCommand("insertText", false, text);
+      else if (n) document.execCommand("delete");
+    } finally { busy = false; }
+  }
+
+  function deleteSelection(el) {
+    if (isTextField(el)) {
+      if (el.selectionStart !== el.selectionEnd) replaceRange(el, el.selectionStart, el.selectionEnd, "");
+      return;
+    }
+    const sel = window.getSelection();
+    if (sel.rangeCount && !sel.isCollapsed) {
+      busy = true;
+      try { document.execCommand("delete"); } finally { busy = false; }
+    }
+  }
+
   function deepActive() {
     let el = document.activeElement;
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
@@ -95,13 +184,16 @@
   }
 
   // ------------------------------------------------------- live typing
-  const typingActive = (el) => enabled && settings.mode === "kruti" && isTextField(el);
+  const typingActive = (el) => enabled && settings.mode === "kruti" && isField(el);
+
+  // The word being typed is still "live" while the text just before the caret
+  // is exactly what we last wrote for it.
+  const wordIsLive = (el) => word && word.el === el && word.rendered && textBefore(el, word.rendered.length) === word.rendered;
 
   function typeChars(el, chars) {
-    const caret = el.selectionStart === el.selectionEnd ? el.selectionStart : -1;
-    if (!word || word.el !== el || caret !== word.start + word.len) {
-      if (el.selectionStart !== el.selectionEnd) replaceRange(el, el.selectionStart, el.selectionEnd, "");
-      word = { el, start: el.selectionStart, raw: "", len: 0 };
+    if (!wordIsLive(el)) {
+      deleteSelection(el);
+      word = { el, raw: "", rendered: "" };
     }
     word.raw += chars;
     renderWord();
@@ -109,13 +201,12 @@
 
   function renderWord() {
     const text = KD.toUnicode(word.raw);
-    replaceRange(word.el, word.start, word.start + word.len, text);
-    word.len = text.length;
+    replaceBefore(word.el, word.rendered.length, text);
+    word.rendered = text;
   }
 
   function backspace(el) {
-    const caret = el.selectionStart === el.selectionEnd ? el.selectionStart : -1;
-    if (!word || word.el !== el || caret !== word.start + word.len || !word.raw) return false;
+    if (!word || !word.raw || !wordIsLive(el)) return false;
     word.raw = word.raw.slice(0, -1);
     renderWord();
     if (!word.raw) word = null;
@@ -126,8 +217,8 @@
   // site that blocks English letters cannot stop Kruti Dev keys from arriving.
   window.addEventListener("keydown", (e) => {
     if (!enabled || e.isComposing) return;
-    const el = eventTarget(e);
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "k" || e.key === "K") && isTextField(el)) {
+    const el = fieldOf(eventTarget(e));
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "k" || e.key === "K") && isField(el)) {
       e.preventDefault();
       cycleMode();
       return;
@@ -155,7 +246,7 @@
   // Anything typed another way (Alt+0216 style codes, on-screen keyboard)
   document.addEventListener("beforeinput", (e) => {
     if (busy) return;
-    const el = eventTarget(e);
+    const el = fieldOf(eventTarget(e));
     if (hinglishActive(el) && e.inputType === "insertText" && e.data) {
       // text that arrived without key presses (on-screen keyboard, autofill)
       e.preventDefault();
@@ -180,7 +271,8 @@
         if (!part) continue;
         if (/^\s+$/.test(part)) {
           word = null;
-          replaceRange(el, el.selectionStart, el.selectionEnd, part);
+          deleteSelection(el);
+          replaceBefore(el, 0, part);
         } else {
           typeChars(el, part);
         }
@@ -212,17 +304,24 @@
   // ------------------------------------------------------ Hinglish typing
   // Letters collect in a small box under the field (so sites that block English
   // letters cannot interfere); Space puts the chosen Hindi word into the field.
-  const hinglishActive = (el) => enabled && settings.mode === "hinglish" && isTextField(el);
+  const hinglishActive = (el) => enabled && settings.mode === "hinglish" && isField(el);
   const suggestCache = new Map();
   let comp = null;          // { el, raw, sel, cands }
   let insertQueue = Promise.resolve();
+  let savedRange = null;    // caret of a rich editor, for words finished after it lost focus
+
+  function rememberCaret(el) {
+    if (isTextField(el)) return;
+    const sel = window.getSelection();
+    if (sel.rangeCount && el.contains(sel.getRangeAt(0).startContainer)) savedRange = { el, range: sel.getRangeAt(0).cloneRange() };
+  }
   let suggestTimer = null;
 
   function hinglishKey(e, el) {
     if (e.ctrlKey || e.metaKey || e.altKey) { if (comp) commitComp(""); return false; }
     const k = e.key;
     if (/^[a-zA-Z]$/.test(k)) {
-      if (!comp || comp.el !== el) { if (comp) commitComp(""); comp = { el, raw: "", sel: 0, cands: [] }; }
+      if (!comp || comp.el !== el) { if (comp) commitComp(""); comp = { el, raw: "", sel: 0, cands: [] }; rememberCaret(el); }
       comp.raw += k;
       comp.sel = 0;
       refreshComp();
@@ -301,11 +400,23 @@
     insertQueue = insertQueue.then(async () => {
       const text = await textOrPromise;
       if (!text) return;
-      if (deepActive() === el) {
-        replaceRange(el, el.selectionStart, el.selectionEnd, text);
-      } else {
-        el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
-        el.dispatchEvent(new Event("input", { bubbles: true }));
+      const focused = deepActive() === el || el.contains(deepActive());
+      if (isTextField(el)) {
+        if (focused) replaceRange(el, el.selectionStart, el.selectionEnd, text);
+        else {
+          el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      } else if (focused) {
+        deleteSelection(el);
+        replaceBefore(el, 0, text);
+      } else if (savedRange && savedRange.el === el) {
+        // the editor lost focus before the word was finished: write at the remembered spot
+        const node = document.createTextNode(text);
+        savedRange.range.insertNode(node);
+        savedRange.range.setStartAfter(node);
+        savedRange.range.collapse(true);
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
       }
     }).catch(() => {});
   }
@@ -329,7 +440,6 @@
     const css = [...doc.querySelectorAll("style")].map((s) => s.textContent).join(" ");
     const def = css.match(/(?:p\.MsoNormal|body|\bp|div\.MsoNormal|td)[^{}]*\{[^}]*?font-family:\s*([^;}]+)/i);
     const defaultFont = def ? def[1] : "";
-    const fallbackKruti = KD.looksLikeKruti(plain);
     const BLOCK = /^(P|DIV|LI|TR|H[1-6]|TABLE|UL|OL|BLOCKQUOTE|SECTION)$/;
     let out = "";
 
@@ -348,7 +458,8 @@
           const t = child.nodeValue.replace(/ /g, " ").replace(/[\r\n\t ]+/g, " ");
           if (!t.trim() && /\n$|^$/.test(out)) continue;
           const font = fontOf(child);
-          const kruti = font ? KRUTI_FONT.test(font) : fallbackKruti;
+          // no font named anywhere: judge this piece of text on its own ("Ward 12" stays English)
+          const kruti = font ? KRUTI_FONT.test(font) : KD.looksLikeKruti(t);
           out += kruti ? KD.toUnicode(t) : t;
         } else if (child.nodeType === Node.ELEMENT_NODE) {
           const tag = child.tagName;
@@ -368,13 +479,24 @@
 
   document.addEventListener("paste", (e) => {
     if (!enabled || settings.paste === "never") return;
-    const el = deepActive();
+    const el = fieldOf(deepActive());
     if (!isField(el)) return;
     const html = e.clipboardData.getData("text/html");
     const plain = e.clipboardData.getData("text/plain");
     let out = null;
     if (html && KRUTI_FONT.test(html)) out = convertHtml(html, plain);
     else if (KD.looksLikeKruti(plain) || (settings.paste === "always" && settings.mode === "kruti" && !/[\u0900-\u097F]/.test(plain))) out = KD.toUnicode(plain);
+    else if (settings.mode === "hinglish" && isRichField(el) && /[A-Za-z]/.test(plain)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (comp) commitComp("");
+      toast("Hinglish → हिंदी बदल रहा है…", [], 30000);
+      hinglishText(plain).then((hindi) => {
+        insertAtSelection(el, hindi);
+        toast("Hinglish से हिंदी (मंगल) में बदला गया (Ctrl+Z से वापस)", [{ label: "✨ AI जाँच", run: () => aiCheck(el) }]);
+      });
+      return;
+    }
     else if (settings.mode === "hinglish" && isTextField(el) && /[A-Za-z]/.test(plain)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -480,11 +602,29 @@
     compBox.appendChild(hint);
 
     compBox.style.display = "block";
-    const r = c.el.getBoundingClientRect();
+    const r = anchorRect(c.el);
     const h = compBox.offsetHeight;
-    const top = r.bottom + 4 + h <= innerHeight ? r.bottom + 4 : Math.max(0, r.top - h - 40);
+    const top = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : Math.max(0, r.top - h - 6);
     compBox.style.top = `${top}px`;
     compBox.style.left = `${Math.max(4, Math.min(r.left, innerWidth - compBox.offsetWidth - 4))}px`;
+  }
+
+  /** Where the suggestion box hangs from: the cursor in a rich editor, the box itself for inputs. */
+  function anchorRect(el) {
+    if (!isTextField(el)) {
+      const sel = window.getSelection();
+      if (sel.rangeCount && el.contains(sel.getRangeAt(0).startContainer)) {
+        const range = sel.getRangeAt(0);
+        let rect = range.getClientRects()[0] || range.getBoundingClientRect();
+        if (!rect || !rect.height) {
+          const node = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+          rect = node.getBoundingClientRect();
+          return { left: rect.left + 4, top: rect.top, bottom: Math.min(rect.bottom, rect.top + 28) };
+        }
+        return rect;
+      }
+    }
+    return el.getBoundingClientRect();
   }
 
   function closeComp() {
@@ -613,7 +753,7 @@
 
   function updateBar() {
     if (!bar || !barField) return;
-    const canType = isTextField(barField);
+    const canType = isField(barField);
     shadow.querySelector(".modes").style.display = canType ? "" : "none";
     shadow.querySelector(".sep").style.display = canType ? "" : "none";
     for (const b of shadow.querySelectorAll(".mode")) b.classList.toggle("on", b.dataset.mode === settings.mode);
@@ -626,9 +766,17 @@
     if (!r.width && !r.height) return hideBar();
     const h = 36;
     const w = bar.offsetWidth || 330;
-    const top = r.top - h - 4 >= 0 ? r.top - h - 4 : r.bottom + 4;
+    let top;
+    if (r.height > 120) {
+      // big editor: bottom-right corner inside it (the top usually has the editor's own toolbar)
+      top = Math.min(r.bottom, innerHeight) - h - 10;
+      if (top < r.top + 4) top = r.top + 4;
+    } else {
+      top = r.top - h - 4 >= 0 ? r.top - h - 4 : r.bottom + 4;
+    }
     bar.style.top = `${Math.max(0, Math.min(top, innerHeight - h))}px`;
-    bar.style.left = `${Math.max(4, Math.min(r.right - w, innerWidth - w - 4))}px`;
+    const right = r.height > 120 ? r.right - 10 : r.right;
+    bar.style.left = `${Math.max(4, Math.min(right - w, innerWidth - w - 4))}px`;
   }
 
   function showBar(el) {
@@ -640,12 +788,12 @@
   function hideBar() { if (bar) bar.style.display = "none"; barField = null; }
 
   document.addEventListener("focusin", (e) => {
-    const el = eventTarget(e);
+    const el = fieldOf(eventTarget(e));
     if (enabled && isField(el)) showBar(el);
   }, true);
   document.addEventListener("focusout", (e) => {
-    if (comp && comp.el === eventTarget(e)) commitComp("");
-    setTimeout(() => { if (!isField(deepActive())) hideBar(); }, 150);
+    if (comp && comp.el === fieldOf(eventTarget(e))) commitComp("");
+    setTimeout(() => { if (!isField(fieldOf(deepActive()))) hideBar(); }, 150);
   }, true);
   window.addEventListener("scroll", placeBar, true);
   window.addEventListener("resize", placeBar);
@@ -705,7 +853,7 @@
 
   // ------------------------------------------------- right-click menu
   function selectionInfo() {
-    const el = deepActive();
+    const el = fieldOf(deepActive());
     if (isTextField(el) && el.selectionStart !== el.selectionEnd) {
       return { el, text: el.value.slice(el.selectionStart, el.selectionEnd) };
     }
