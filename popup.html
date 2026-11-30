@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { width: 380px; margin: 0; font: 14px Mangal, "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; color: #111827; background: #f9fafb; }
+  header { padding: 12px 14px; background: #ea580c; color: #fff; font-size: 17px; font-weight: 700; }
+  header small { display: block; font-size: 12px; font-weight: 400; opacity: .9; }
+  section { margin: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; }
+  h4 { margin: 0 0 8px; font-size: 13px; color: #6b7280; font-weight: 600; }
+  .site { font-weight: 700; word-break: break-all; }
+  .status { margin: 4px 0 8px; font-size: 13px; }
+  .status.on { color: #15803d; } .status.off { color: #b91c1c; }
+  button { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; background: #ea580c; color: #fff; }
+  button.grey { background: #6b7280; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  select, textarea { width: 100%; font: inherit; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 8px; }
+  textarea { height: 76px; resize: vertical; }
+  #out { font-family: Mangal, "Nirmala UI", sans-serif; font-size: 16px; background: #fff7ed; }
+  .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .msg { font-size: 12px; color: #6b7280; }
+  .msg.err { color: #b91c1c; }
+  footer { padding: 4px 14px 12px; font-size: 13px; }
+  a { color: #c2410c; }
+</style>
+</head>
+<body>
+<header>कृतिदेव → मंगल<small>Kruti Dev to Mangal (Unicode) + AI</small></header>
+
+<section>
+  <h4>यह वेबसाइट</h4>
+  <div class="site" id="site">…</div>
+  <div class="status" id="status"></div>
+  <button id="toggleSite">इस वेबसाइट पर चालू करें</button>
+</section>
+
+<section>
+  <h4>सेटिंग</h4>
+  <label><input type="checkbox" id="typing"> टाइप करते समय कृतिदेव → मंगल (Alt+K)</label>
+  <label>पेस्ट करने पर:
+    <select id="paste" style="width:auto;flex:1">
+      <option value="auto">कृतिदेव पहचान कर बदलें</option>
+      <option value="always">हमेशा बदलें</option>
+      <option value="never">कभी न बदलें</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="aiAfterPaste"> पेस्ट के बाद AI से जाँच करें</label>
+</section>
+
+<section>
+  <h4>यहाँ बदलें (कॉपी-पेस्ट के लिए)</h4>
+  <select id="mode">
+    <option value="kd">कृतिदेव → मंगल</option>
+    <option value="hinglish">Hinglish → हिंदी (AI)</option>
+    <option value="english">English → हिंदी अनुवाद (AI)</option>
+  </select>
+  <textarea id="in" placeholder="यहाँ टेक्स्ट पेस्ट करें…" style="margin-top:8px"></textarea>
+  <label><input type="checkbox" id="aiFix" checked> AI से गलतियाँ भी ठीक करें</label>
+  <div class="row"><button id="go">बदलें</button><span class="msg" id="goMsg"></span></div>
+  <textarea id="out" placeholder="नतीजा यहाँ आएगा" style="margin-top:8px"></textarea>
+  <div class="row"><button class="grey" id="copy">कॉपी करें</button><span class="msg" id="copyMsg"></span></div>
+</section>
+
+<footer><a href="#" id="openOptions">⚙ AI की सेटिंग (API key)</a></footer>
+
+<script src="converter.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

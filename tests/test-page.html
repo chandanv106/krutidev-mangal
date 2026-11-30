@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>KD test page</title>
+<style>
+  body { font: 16px Mangal, "Nirmala UI", sans-serif; margin: 60px 30px; }
+  input, textarea { display: block; width: 520px; margin: 10px 0 40px; font: 18px Mangal, "Nirmala UI", sans-serif; padding: 6px; }
+</style>
+<script>
+  // Stand-ins for the extension APIs so content.js can run on a plain page
+  const store = { sites: [location.origin], typing: true, paste: "auto", aiAfterPaste: false };
+  const stub = {
+    storage: {
+      local: {
+        get(d, cb) { const v = Object.assign({}, d, store); if (cb) cb(v); return Promise.resolve(v); },
+        set(o) { Object.assign(store, o); return Promise.resolve(); },
+      },
+      onChanged: { addListener() {} },
+    },
+    runtime: {
+      onMessage: { addListener() {} },
+      sendMessage: async (m) => ({ text: m.text.replace("पुत्र", "पुत्री") }),
+    },
+  };
+  Object.defineProperty(window, "chrome", { value: stub, configurable: true });
+</script>
+<script src="../converter.js"></script>
+<script src="../content.js"></script>
+</head>
+<body>
+  <label>Plain input</label>
+  <input id="a" type="text">
+  <label>Site that blocks English keys (like many registry portals)</label>
+  <input id="b" type="text" onkeypress="return !/[a-z]/i.test(event.key)">
+  <label>Textarea</label>
+  <textarea id="c" rows="4"></textarea>
+  <div id="log"></div>
+  <script>
+    let changes = 0;
+    document.getElementById("a").addEventListener("input", () => { changes++; });
+    window.inputEvents = () => changes;
+  </script>
+</body>
+</html>

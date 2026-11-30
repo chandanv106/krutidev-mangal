@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>AI सेटिंग — कृतिदेव → मंगल</title>
+<style>
+  body { max-width: 640px; margin: 30px auto; padding: 0 16px; font: 15px Mangal, "Nirmala UI", system-ui, sans-serif; color: #111827; }
+  h1 { font-size: 22px; color: #c2410c; }
+  .card { padding: 16px; border: 1px solid #e5e7eb; border-radius: 12px; margin-bottom: 16px; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type=text], input[type=password], select { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid #d1d5db; border-radius: 8px; }
+  button { margin-top: 14px; padding: 9px 16px; border: 0; border-radius: 8px; font: inherit; background: #ea580c; color: #fff; cursor: pointer; }
+  ol { padding-left: 20px; line-height: 1.8; }
+  .msg { margin-top: 10px; white-space: pre-wrap; }
+  .ok { color: #15803d; } .err { color: #b91c1c; }
+  small { color: #6b7280; }
+</style>
+</head>
+<body>
+<h1>AI सेटिंग</h1>
+
+<div class="card">
+  <b>मुफ़्त Google Gemini key कैसे लें (2 मिनट):</b>
+  <ol>
+    <li><a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a> खोलें और अपने Gmail से login करें।</li>
+    <li><b>Create API key</b> दबाएँ।</li>
+    <li>जो key दिखे (AIza… से शुरू) उसे Copy करें और नीचे पेस्ट करें।</li>
+    <li><b>सेव करें और जाँचें</b> दबाएँ। "✓ AI काम कर रहा है" दिखे तो हो गया।</li>
+  </ol>
+  <small>AI सिर्फ़ तब इस्तेमाल होता है जब आप "AI जाँच" दबाते हैं। कृतिदेव → मंगल बदलना बिना AI और बिना इंटरनेट के होता है।</small>
+</div>
+
+<div class="card">
+  <label for="provider">AI कंपनी</label>
+  <select id="provider">
+    <option value="gemini">Google Gemini (मुफ़्त key)</option>
+    <option value="claude">Claude (Anthropic — paid key)</option>
+  </select>
+
+  <label for="apiKey">API key</label>
+  <input type="password" id="apiKey" placeholder="यहाँ key पेस्ट करें" autocomplete="off">
+
+  <label for="model">Model <small>(खाली छोड़ें — अपने आप चुना जाएगा)</small></label>
+  <input type="text" id="model" placeholder="auto">
+
+  <button id="save">सेव करें और जाँचें</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script src="options.js"></script>
+</body>
+</html>
