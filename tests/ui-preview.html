@@ -3,9 +3,9 @@
 <script>
   // Shows popup.html / options.html outside Chrome's extension pages, with fake APIs.
   // Open:  tests/ui-preview.html?page=popup   or   ?page=options
-  const store = { sites: ["https://igrs.example.gov.in"], mode: "hinglish", paste: "auto", aiAfterPaste: false, convMode: "kd", aiFix: true, apiKey: "" };
+  const store = { sites: ["https://registry-portal.example"], mode: "hinglish", paste: "auto", aiAfterPaste: false, convMode: "kd", aiFix: true, apiKey: "" };
   const fake = {
-    tabs: { query: async () => [{ id: 1, url: "https://igrs.example.gov.in/registry/form" }], create: () => {} },
+    tabs: { query: async () => [{ id: 1, url: "https://registry-portal.example/deed/new" }], create: () => {} },
     storage: { local: {
       get: (d, cb) => { const v = Object.assign({}, typeof d === "object" ? d : {}, store); if (cb) cb(v); return Promise.resolve(v); },
       set: async (o) => Object.assign(store, o),

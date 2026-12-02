@@ -1,7 +1,6 @@
 const $ = (id) => document.getElementById(id);
 
-chrome.storage.local.get({ provider: "gemini", apiKey: "", model: "" }, (s) => {
-  $("provider").value = s.provider;
+chrome.storage.local.get({ apiKey: "", model: "" }, (s) => {
   $("apiKey").value = s.apiKey;
   $("model").value = s.model;
 });
@@ -21,7 +20,7 @@ function show(text, kind) {
 $("save").addEventListener("click", async () => {
   const key = $("apiKey").value.trim();
   if (!key) return show("पहले key पेस्ट करें", "err");
-  await chrome.storage.local.set({ provider: $("provider").value, apiKey: key, model: $("model").value.trim() });
+  await chrome.storage.local.set({ apiKey: key, model: $("model").value.trim() });
   $("save").disabled = true;
   show("सेव हो गया, AI जाँच रहे हैं…", "wait");
   const res = await chrome.runtime.sendMessage({ type: "ai-test" });

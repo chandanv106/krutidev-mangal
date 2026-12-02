@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LipiSetu – Privacy Policy</title>
+<style>
+  body { margin: 0; background: #faf7f2; color: #1f1a14; font: 16px/1.65 "Segoe UI", Roboto, "Nirmala UI", "Mangal", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 22px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; }
+  .muted { color: #6b6158; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #e6ded3; }
+  th { background: #f1ebe2; }
+  a { color: #b45309; }
+  .hi { margin-top: 40px; padding: 18px 20px; background: #fff; border: 1px solid #e6ded3; border-radius: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>LipiSetu – Privacy Policy</h1>
+<p class="muted">Chrome extension “LipiSetu – Kruti Dev &amp; Hinglish to Mangal”, developed by Chandan Verma. Last updated: 2 December 2026.</p>
+
+<p>LipiSetu changes Hindi text typed or pasted in the Kruti Dev font, or typed in Hinglish, into Mangal (Unicode) Hindi. This page explains what the extension does with your data. In short: <b>the developer collects nothing</b>. There is no account, no analytics, no tracking and no server of our own.</p>
+
+<h2>1. Where the extension runs</h2>
+<p>The extension only works on a website after you turn it on for that website from the extension’s popup, and Chrome asks for your permission first. You can turn it off again at any time from the same popup. On other websites it does nothing, except when you choose one of its right-click menu items on text you have selected.</p>
+
+<h2>2. What stays on your computer</h2>
+<p>These are saved with Chrome’s local extension storage, on your computer only. They are never sent to the developer:</p>
+<ul>
+  <li>your settings (typing mode, paste mode and the on/off switches)</li>
+  <li>the list of websites you turned the extension on for</li>
+  <li>the Hinglish words you picked from the suggestion list (the newest 1,000), so the same word comes first next time</li>
+  <li>your Google AI (Gemini) API key, if you add one</li>
+</ul>
+<p>Kruti Dev to Mangal conversion happens entirely on your computer. No text leaves your computer for it.</p>
+
+<h2>3. What is sent to Google, and when</h2>
+<table>
+  <tr><th>Feature</th><th>What is sent</th><th>Sent to</th></tr>
+  <tr>
+    <td>Hinglish typing (only in Hinglish mode)</td>
+    <td>The single word you are typing in English letters, to get Hindi spellings for it.</td>
+    <td>Google Input Tools (inputtools.google.com), the same service as Google’s Hindi typing. No key or account is used.</td>
+  </tr>
+  <tr>
+    <td>✨ AI check, AI translation and the AI right-click items (optional, off until you add your own key)</td>
+    <td>Only the text you ask it to check or translate, at the moment you press the button.</td>
+    <td>Google Gemini API (generativelanguage.googleapis.com), using <b>your own</b> API key.</td>
+  </tr>
+</table>
+<p>These requests go straight from your browser to Google. The developer never sees them. Google handles them under its own terms and privacy policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a> and, for the Gemini API, <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">ai.google.dev/gemini-api/terms</a>.</p>
+
+<h2>4. What we never do</h2>
+<ul>
+  <li>We do not sell or share your data with anyone.</li>
+  <li>We do not use your data for advertising, credit checks or anything unrelated to converting Hindi text.</li>
+  <li>We do not read passwords, browsing history or other tabs.</li>
+  <li>We do not load or run code from anywhere else. All of the extension’s code is inside the extension.</li>
+</ul>
+
+<h2>5. Deleting your data</h2>
+<p>Removing the extension from Chrome (<code>chrome://extensions</code> → Remove) deletes everything it saved. To remove only your AI key, clear the key box on the extension’s settings page and press save.</p>
+
+<h2>6. Changes and contact</h2>
+<p>If this policy changes, the new version will be posted on this page with a new date. Questions: contact Chandan Verma on <a href="https://www.linkedin.com/in/chandan-verma016" target="_blank" rel="noopener">LinkedIn</a>.</p>
+
+<div class="hi" lang="hi">
+  <b>हिंदी में सार:</b> LipiSetu आपका कोई डेटा अपने पास नहीं रखता और न किसी को बेचता है। कृतिदेव से मंगल बदलना आपके कंप्यूटर पर ही होता है। Hinglish मोड में टाइप किया जा रहा शब्द हिंदी सुझाव के लिए Google को जाता है। “AI जाँच” दबाने पर सिर्फ़ वही टेक्स्ट आपकी अपनी Google key से Google Gemini को जाता है। सेटिंग और key सिर्फ़ आपके कंप्यूटर पर रहती हैं। Extension हटाने पर सब मिट जाता है।
+</div>
+</main>
+</body>
+</html>

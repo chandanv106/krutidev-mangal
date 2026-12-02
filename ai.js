@@ -1,5 +1,5 @@
 /*
- * AI calls (Google Gemini, free key; or Claude). Loaded by background.js only,
+ * AI calls (Google Gemini, the user's own free key). Loaded by background.js only,
  * so the API key never touches the web page.
  */
 const PROMPTS = {
@@ -22,15 +22,14 @@ Reply with the full corrected text only, nothing else.`,
   english: `Translate this English text into clear, formal Hindi (Devanagari Unicode) as used in Indian government and property registration documents. Write people's and places' names in Devanagari. Keep numbers, dates and IDs as they are. Reply with the translation only.`,
 };
 
-const DEFAULTS = { provider: "gemini", apiKey: "", model: "" };
+const DEFAULTS = { apiKey: "", model: "" };
 
 async function askAI(mode, text) {
   const cfg = await chrome.storage.local.get(DEFAULTS);
   if (!cfg.apiKey) throw new Error("AI key नहीं डाली गई — extension की Settings खोलें");
   const system = PROMPTS[mode];
   if (!system) throw new Error("Unknown mode " + mode);
-  const out = cfg.provider === "claude" ? await callClaude(cfg, system, text) : await callGemini(cfg, system, text);
-  return tidy(out);
+  return tidy(await callGemini(cfg, system, text));
 }
 
 function tidy(s) {
@@ -91,27 +90,4 @@ async function callGemini(cfg, system, text, retried) {
   const out = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
   if (!out) throw new Error("AI ने खाली जवाब दिया — दोबारा कोशिश करें");
   return out;
-}
-
-// ---------------------------------------------------------------- Claude
-async function callClaude(cfg, system, text) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": cfg.apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
-    body: JSON.stringify({
-      model: cfg.model || "claude-haiku-5-5",
-      max_tokens: 8000,
-      temperature: 0,
-      system,
-      messages: [{ role: "user", content: text }],
-    }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(friendly(r.status, j.error && j.error.message));
-  return (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
 }

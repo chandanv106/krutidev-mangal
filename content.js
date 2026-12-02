@@ -162,6 +162,18 @@
 
   /** Replace the n characters before the caret with text. */
   function replaceBefore(el, n, text) {
+    // A lone matra (ि typed first in Kruti Dev) joins the space before it into one
+    // on-screen letter, and browsers will not select half of it. Replace the letter
+    // before it too, writing it back unchanged.
+    const before = n ? textBefore(el, n + 4) : null;
+    if (before && before.length > n) {
+      let lead = 0;
+      while (lead < before.length - n && /^\p{M}/u.test(before.slice(before.length - n - lead))) lead++;
+      if (lead) {
+        text = before.slice(before.length - n - lead, before.length - n) + text;
+        n += lead;
+      }
+    }
     if (isTextField(el)) {
       const c = el.selectionStart;
       return replaceRange(el, c - n, c, text);

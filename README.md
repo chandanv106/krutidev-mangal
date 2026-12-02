@@ -67,7 +67,9 @@ After changing files in this folder, open `chrome://extensions` → press ⟳ on
 | `converter.js` | Kruti Dev → Unicode (table + ि/reph reordering) and Kruti Dev detection. No network. |
 | `content.js` | In-page: Kruti Dev live typing, Hinglish suggestion box (letters stay in the box until Space, so key-blocking sites can't interfere), live typing (keydown capture, so sites that block English keys still work), paste conversion (reads the font name from Word's HTML), the floating bar, the AI review dialog, right-click handling. |
 | `background.js` | Right-click menu, per-site script registration (only sites you turn on get the script), AI messages. |
-| `ai.js` | Gemini (auto-picks the newest flash model for the key) or Claude. The key stays in the extension, never in the page. |
+| `ai.js` | Google Gemini with the user's own free key (auto-picks the newest flash model). The key stays in the extension, never in the page. |
 | `popup.*`, `options.*` | Popup UI and AI settings. |
+| `docs/privacy.html` | Privacy policy (needed for the Chrome Web Store). |
+| `store/` | Chrome Web Store listing text (`STORE-LISTING.md`), screenshots and promo tiles (`images/`). `node store/capture.cjs <path-to-playwright>` remakes the images while the test server runs on port 8765. |
 
 Tests: `node tests/converter.test.js` (64 checks) and `node tests/translit.test.js` (live Google suggestions + word list + learning). Open `tests/test-page.html?mode=hinglish` through a local server to try the typing modes. `tests/test-page.html` runs the content script on a plain page with stubbed Chrome APIs.

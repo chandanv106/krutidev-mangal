@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>LipiSetu promo tile</title>
+<!-- ?size=small (440x280) or ?size=marquee (1400x560). Captured by store/capture.cjs -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow: hidden; }
+  body { display: flex; align-items: center; font-family: "Nirmala UI", Mangal, "Segoe UI", sans-serif; color: #fff;
+         background: radial-gradient(circle at 85% 20%, #f59e0b 0, transparent 55%), linear-gradient(135deg, #c2410c, #7c2d12); }
+  .mark { flex: none; display: grid; place-items: center; border-radius: 22%; background: #fff; color: #c2410c; font-weight: 700;
+          box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  h1 { margin: 0; font: 700 1em "Segoe UI", sans-serif; letter-spacing: -.5px; }
+  h1 span { font-family: "Nirmala UI", Mangal, sans-serif; font-weight: 400; opacity: .85; }
+  p { margin: .35em 0 0; opacity: .95; }
+  .flow { display: flex; align-items: center; gap: .5em; margin-top: .8em; flex-wrap: wrap; }
+  .chip { padding: .25em .7em; border-radius: 99px; background: rgba(255,255,255,.18); }
+  .chip.to { background: #fff; color: #9a3412; font-weight: 700; }
+
+  body.small { width: 440px; height: 280px; padding: 0 30px; gap: 22px; font-size: 15px; }
+  body.small .mark { width: 92px; height: 92px; font-size: 46px; }
+  body.small h1 { font-size: 30px; }
+  body.small h1 span { display: block; font-size: 18px; }
+  body.small .flow { font-size: 12.5px; gap: .4em; flex-wrap: nowrap; white-space: nowrap; }
+
+  body.marquee { width: 1400px; height: 560px; padding: 0 110px; gap: 64px; font-size: 30px; }
+  body.marquee .mark { width: 230px; height: 230px; font-size: 118px; }
+  body.marquee h1 { font-size: 76px; }
+  body.marquee h1 span { font-size: 44px; margin-left: 14px; }
+</style>
+</head>
+<body>
+  <div class="mark">लि</div>
+  <div>
+    <h1>LipiSetu <span>लिपि सेतु</span></h1>
+    <p class="big">कृतिदेव और Hinglish से मंगल हिंदी</p>
+    <div class="flow"><span class="chip">Kruti Dev</span><span class="chip">Hinglish</span>→<span class="chip to">Mangal</span></div>
+  </div>
+<script>document.body.className = new URLSearchParams(location.search).get("size") || "small";</script>
+</body>
+</html>
